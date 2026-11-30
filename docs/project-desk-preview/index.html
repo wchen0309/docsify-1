@@ -1,1 +1,545 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>Project Desk</title></head><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;padding:24px;color:#20263a"><p>正在载入 Project Desk v20261026.1435…</p><script>const BUILD='20261026.1435';fetch('https://raw.githubusercontent.com/wchen0309/docsify-1/main/project-desk-preview/index.html?v='+BUILD,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(html=>{html=html.replace("!/^\\d+(?:\\.\\d+){2,}$/.test(wbs)","!/^\\d+(?:\\.\\d+){1,}$/.test(wbs)");html=html.replace("if(/hold|搁置|未开始|not.?started|pending/.test(x))return '未开始';","if(/hold|搁置/.test(x))return '搁置';if(/未开始|not.?started|pending/.test(x))return '未开始';");html=html.replace("['未开始','进行中','已完成','已逾期']","['未开始','进行中','搁置','已完成','已逾期']");html=html.replace("<option>未开始</option><option>进行中</option><option>已完成</option><option>已逾期</option>","<option>未开始</option><option>进行中</option><option>搁置</option><option>已完成</option><option>已逾期</option>");html=html.replace("const cats=['总','机械','硬件','下位机软件','软件']","const cats=['系统','机械','硬件','BSW','ASW']");html=html.replace("function canonicalCategory(v){const x=String(v||'').trim();if(['系统','总','System'].includes(x))return '总';if(['BSW','下位机软件','底层软件'].includes(x))return '下位机软件';if(['ASW','软件','应用软件'].includes(x))return '软件';return x}","function canonicalCategory(v){const x=String(v||'').trim();if(['系统','总','System'].includes(x))return '系统';if(['BSW','下位机软件','底层软件'].includes(x))return 'BSW';if(['ASW','软件','应用软件'].includes(x))return 'ASW';return x}");html=html.replace("{sheet:'TL-系统',aliases:['TL-系统','TL系统'],category:'总'}","{sheet:'TL-系统',aliases:['TL-系统','TL系统'],category:'系统'}");html=html.replace("{sheet:'TL-BSW',aliases:['TL-BSW','TLBSW','BSW','下位机软件'],category:'下位机软件'}","{sheet:'TL-BSW',aliases:['TL-BSW','TLBSW','BSW','下位机软件'],category:'BSW'}");html=html.replace("{sheet:'TL-ASW',aliases:['TL-ASW','TLASW','ASW','软件'],category:'软件'}","{sheet:'TL-ASW',aliases:['TL-ASW','TLASW','ASW','软件'],category:'ASW'}");html=html.replace("function openProject(id){pid=id;view='table';go('detail');renderDetail()}","let showCompletedTL=false;function toggleCompletedTL(){showCompletedTL=!showCompletedTL;renderDetail()}function openProject(id){pid=id;view='table';showCompletedTL=false;go('detail');renderDetail()}");html=html.replace("function renderDetail(){let p=db.projects.find(x=>x.id===pid),ts=db.tasks.filter(t=>t.projectId===pid);if(!p)return;","function renderDetail(){let p=db.projects.find(x=>x.id===pid),ts=db.tasks.filter(t=>t.projectId===pid);if(!p)return;let doneTL=ts.filter(t=>(Number(t.completion)||0)>=100).length,visibleTs=(p.type==='研发'&&!showCompletedTL)?ts.filter(t=>(Number(t.completion)||0)<100):ts;");html=html.replace("<button onclick=\"exportProjectFeishuCSV(\\''+p.id+'\\')\">导出飞书 CSV</button><button class=\"primary\"","<button onclick=\"exportProjectFeishuCSV(\\''+p.id+'\\')\">导出飞书 CSV</button><button class=\"soft\" onclick=\"toggleCompletedTL()\">'+(showCompletedTL?'隐藏已完成':'显示已完成（'+doneTL+'）')+'</button><button class=\"primary\"");html=html.replace("(view==='table'?table(ts):view==='kanban'?kanban(ts,cats):gantt(ts))","(view==='table'?table(visibleTs):view==='kanban'?kanban(visibleTs,cats):gantt(visibleTs))");html=html.replace("<h2>售后任务</h2>","<h2>售后任务</h2><span id=\"afterSaleMarker\" style=\"display:none\"></span>");html=html.replace('项目工作台 · 研发 / IPD / 售后','项目工作台 · 研发 / IPD / 售后 · v'+BUILD);html=html.replace('</body>','<style>.panel:has(#afterSaleMarker) .mobilelist{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}</style><scr'+'ipt src="./gantt-enhancements.js?v='+BUILD+'"></scr'+'ipt></body>');document.open();document.write(html);document.close()}).catch(e=>{document.body.innerHTML='<h2>Project Desk 加载失败</h2><p>版本：'+BUILD+'</p><pre>'+String(e)+'</pre>'})</script></body></html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f8fb"><title>Project Desk 项目管理</title>
+<style>
+:root{--bg:#f5f6fa;--ink:#20263a;--muted:#778096;--line:#e5e8f0;--accent:#5c63e8;--soft:#eef0ff;--ok:#1c9b63}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:10px 13px;background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line) inset}.primary{background:var(--accent);color:white;box-shadow:none}.soft{background:var(--soft);color:var(--accent);box-shadow:none}.top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:13px 16px;background:#f7f8f8ed;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}.brand{font-weight:800}.brand small{display:block;font-size:11px;color:var(--muted);font-weight:500}.layout{display:grid;grid-template-columns:190px 1fr;min-height:calc(100vh - 58px)}aside{padding:16px 10px;border-right:1px solid var(--line);background:#fafbfc}.nav{display:grid;gap:6px}.nav button{text-align:left;background:transparent;box-shadow:none;color:#667085}.nav button.active{background:var(--soft);color:var(--accent);font-weight:700}main{padding:22px;min-width:0}.page{display:none}.page.active{display:block}.heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}.heading h1{font-size:25px;margin:0}.heading p{margin:6px 0 0;color:var(--muted);font-size:13px}.filters,.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}.chip,.tab{border-radius:999px;padding:8px 12px;background:white;color:#667085}.chip.on,.tab.on{background:#252b40;color:white;box-shadow:none}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.card,.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:17px;box-shadow:0 6px 24px #27365a0a}.card{cursor:pointer}.card h3{margin:12px 0}.tag{display:inline-block;font-size:11px;border-radius:99px;padding:5px 8px;background:#edf6ff;color:#2476a5}.tag.sales{background:#fff2df;color:#a96605}.tag.after{background:#eaf8ef;color:#25804b}.bar{height:6px;background:#eceef4;border-radius:99px;overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;background:var(--accent)}.muted{color:var(--muted);font-size:12px}.panel{margin-bottom:14px}.panelhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.panelhead h2{font-size:17px;margin:0}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px}.tbl{width:100%;min-width:800px;border-collapse:collapse}.tbl th,.tbl td{text-align:left;padding:11px;border-bottom:1px solid var(--line);font-size:13px}.tbl th{background:#f8f9fb;color:#667085}.tbl tr{cursor:pointer}.mobilelist{display:none;gap:9px}.task{padding:13px;border:1px solid var(--line);border-radius:14px;background:white}.task b{display:block;margin-bottom:7px}.taskmeta{display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:12px;color:var(--muted)}.kanban{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:10px;overflow:auto}.lane{background:#eff1f6;border-radius:14px;padding:10px;min-height:180px}.lane h4{margin:4px 4px 10px}.mini{background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px;margin-bottom:8px;cursor:pointer;font-size:13px}.steps{display:grid;gap:9px}.step{display:grid;grid-template-columns:45px 1fr auto;gap:10px;align-items:center;padding:13px;border:1px solid var(--line);border-radius:13px}.step.done{background:#effaf3;border-color:#d3efdd}.step strong{color:var(--accent)}.step small{display:block;color:var(--muted);margin-top:4px}.toggle{width:44px;height:26px;border-radius:99px;background:#dfe3eb;padding:3px}.toggle i{display:block;width:20px;height:20px;border-radius:50%;background:white;transition:.15s}.toggle.on{background:var(--ok)}.toggle.on i{transform:translateX(18px)}.wizard{max-width:640px;margin:auto}.wizcard{background:white;border:1px solid var(--line);border-radius:22px;padding:24px;min-height:410px;display:flex;flex-direction:column;box-shadow:0 8px 28px #27365a0b}.segments{display:flex;gap:5px;margin-bottom:25px}.segments i{height:5px;flex:1;border-radius:99px;background:#e9ebf2}.segments i.on{background:var(--accent)}.wizcard h2{font-size:24px;line-height:1.35;margin:9px 0 22px}.field{display:grid;gap:7px}.field input,.field textarea,.field select,.fieldrow input,.fieldrow select{width:100%;padding:13px;border:1px solid #dfe3eb;border-radius:12px;background:white}.field textarea{min-height:115px}.options{display:grid;grid-template-columns:1fr 1fr;gap:9px}.option{text-align:left;border:1px solid var(--line);border-radius:13px;padding:14px;background:white;box-shadow:none}.option.sel{border-color:var(--accent);background:var(--soft);color:var(--accent);font-weight:700}.wizfoot{margin-top:auto;padding-top:25px;display:flex;justify-content:space-between;gap:8px}.fieldrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.modal{display:none;position:fixed;inset:0;z-index:10;background:#12182b66;align-items:flex-end;justify-content:center}.modal.on{display:flex}.sheet{background:white;width:min(720px,100%);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.formgrid label{display:grid;gap:6px;font-size:12px;color:#667085}.formgrid .full{grid-column:1/-1}.savebar{display:flex;justify-content:flex-end;gap:8px;padding:18px 0 4px;position:sticky;bottom:0;background:white}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kpis .panel{margin:0}.kpis b{font-size:24px;display:block}.kpis span{font-size:12px;color:var(--muted)}.fab{display:none}
+@media(max-width:760px){.top{padding:11px 13px}.layout{display:block}aside{position:fixed;bottom:0;left:0;right:0;z-index:8;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);background:#fffffff2}.nav{grid-template-columns:repeat(5,1fr);gap:3px}.nav button{text-align:center;font-size:11px;padding:9px 2px}.nav button:before{display:block;font-size:17px;margin-bottom:3px}.nav button[data-id=projects]:before{content:"▦"}.nav button[data-id=people]:before{content:"◎"}.nav button[data-id=quick]:before{content:"✎"}.nav button[data-id=tasks]:before{content:"☷"}.nav button[data-id=overview]:before{content:"◷"}main{padding:16px 12px 88px}.heading{align-items:flex-start;flex-direction:column}.heading h1{font-size:23px}.cards{grid-template-columns:1fr}.tablewrap{display:none}.mobilelist{display:grid}.kanban{grid-template-columns:84vw 84vw 84vw 84vw 84vw}.options{grid-template-columns:1fr}.wizcard{padding:20px 15px;min-height:calc(100dvh - 150px)}.wizcard h2{font-size:22px}.formgrid,.fieldrow{grid-template-columns:1fr}.formgrid .full{grid-column:auto}.kpis{grid-template-columns:1fr 1fr}.step{grid-template-columns:40px 1fr auto;padding:11px}.desktop{display:none}.fab{display:block;position:fixed;right:16px;bottom:76px;width:54px;height:54px;border-radius:17px;background:var(--accent);color:white;font-size:26px;box-shadow:0 8px 25px #5c63e855;z-index:7}}
+
+/* Category and status colors for the R&D kanban and task table */
+.lane{border-top:4px solid var(--lane-accent,#64748b);background:#f7f8fc}
+.lane h4{color:var(--lane-accent,#334155)}
+.mini{border-left:4px solid var(--lane-accent,#94a3b8);transition:box-shadow .15s,transform .15s}
+.mini:hover{box-shadow:0 5px 16px #26334d14;transform:translateY(-1px)}
+.status-badge{display:inline-flex;align-items:center;max-width:100%;padding:3px 8px;border-radius:999px;font-size:11px;line-height:1.45;font-weight:650;white-space:normal;border:1px solid transparent}
+.status-done{background:#e2f0d9;color:#375623;border-color:#c6e0b4}
+.status-progress{background:#dbeafe;color:#1d4ed8;border-color:#bfdbfe}
+.status-review{background:#fff2cc;color:#7f6000;border-color:#ffe08a}
+.status-hold{background:#e7e6e6;color:#595959;border-color:#d1d5db}
+.status-overdue{background:#f4cccc;color:#9c0006;border-color:#ea9999}
+.status-todo{background:#f1f5f9;color:#64748b;border-color:#e2e8f0}
+
+.top-actions{display:flex;align-items:center;gap:8px}
+@media(max-width:760px){.top-actions{gap:6px}.top-actions button{padding:8px 9px;font-size:12px}}
+
+.owner-card .owner-avatar{width:42px;height:42px;border-radius:13px;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-weight:800;font-size:18px;margin-bottom:10px}
+.owner-project-card{cursor:pointer}
+.owner-project-card .owner-task-preview{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);display:grid;gap:5px}
+.owner-project-card .owner-task-preview span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gantt-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 0 8px}
+.gantt-toolbar .chip{padding:7px 11px}
+.gantt-toolbar .zoom-readout{min-width:48px;text-align:center;color:var(--muted);font-size:12px}
+.gantt-meta{font-size:12px;color:var(--muted);margin:4px 0 10px}
+.gantt-scroll{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:12px;background:#fff}
+.gantt-canvas{min-width:max-content}
+.gantt-axis,.gantt-row{display:grid;grid-template-columns:72px 250px 110px var(--gantt-timeline-width);width:calc(432px + var(--gantt-timeline-width))}
+.gantt-axis{position:sticky;top:0;z-index:2;background:#f7f8fb;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:#536078}
+.gantt-axis>div:not(.gantt-axis-track){padding:12px 9px;border-right:1px solid var(--line);display:flex;align-items:center}
+.gantt-axis-track{height:54px;position:relative;overflow:hidden}
+.gantt-tick{position:absolute;top:0;bottom:0;border-left:1px solid #e2e6ef;padding:8px 0 0 5px;white-space:nowrap;color:#657089;font-size:11px;font-weight:600}
+.gantt-row{min-height:52px;border-bottom:1px solid var(--line);font-size:12px}
+.gantt-row:last-child{border-bottom:0}
+.gantt-cell{padding:8px 9px;border-right:1px solid #edf0f5;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.gantt-category{font-weight:750;color:var(--accent)}
+.gantt-task-name{font-size:12px;font-weight:700;line-height:1.35;white-space:normal}
+.gantt-task-dates{font-size:10px;color:var(--muted);margin-top:4px;white-space:normal;line-height:1.35}
+.gantt-owner{color:#5f6b82;overflow-wrap:anywhere}
+.gantt-track{position:relative;min-height:52px;background:#fff;overflow:hidden}
+.gantt-gridline{position:absolute;top:0;bottom:0;border-left:1px solid #f0f2f6;pointer-events:none}
+.gantt-today{position:absolute;top:0;bottom:0;border-left:2px solid #f08b7d;z-index:1;pointer-events:none}
+.gantt-bar{position:absolute;top:15px;height:22px;min-width:8px;border-radius:7px;opacity:.92;z-index:2;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;padding:3px 7px;font-size:10px;font-weight:650;box-shadow:0 1px 3px #17203322}
+.gantt-bar:hover{opacity:1;filter:brightness(.96)}
+.gantt-unscheduled{margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:12px;background:#fafbfe}
+.gantt-unscheduled-list{display:grid;gap:6px;margin-top:8px}
+.gantt-unscheduled-item{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+.gantt-filters{display:flex;gap:9px;flex-wrap:wrap}
+.gantt-filters label{display:grid;gap:5px;font-size:11px;color:var(--muted);min-width:150px}
+.gantt-filters select{padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+@media(max-width:760px){
+ .gantt-axis,.gantt-row{grid-template-columns:64px 210px 88px var(--gantt-timeline-width);width:calc(362px + var(--gantt-timeline-width))}
+ .gantt-cell{padding:7px}
+ .gantt-toolbar{gap:5px}
+ .gantt-toolbar button{padding:7px 9px;font-size:12px}
+ .gantt-filters label{flex:1;min-width:130px}
+}
+</style></head><body>
+<header class="top"><div class="brand">Project Desk<small>项目工作台 · 研发 / IPD / 售后 · v20261130.1</small></div><div class="top-actions"><button class="soft" onclick="syncOctoberTL()">同步10月以来TL</button><button class="primary" onclick="openWizard()">＋ 快速填报</button></div></header>
+<div class="layout"><aside><nav class="nav"><button data-id="projects" class="active" onclick="go('projects')">项目</button><button data-id="people" onclick="go('people')">责任人</button><button data-id="quick" onclick="go('quick');startWizard()">快速填报</button><button data-id="tasks" onclick="go('tasks')">多维表</button><button data-id="overview" onclick="go('overview')">总览</button></nav></aside>
+<main>
+<section class="page active" id="projects"><div class="heading"><div><h1>项目总表</h1><p>先选项目，再进入任务。手机与电脑使用同一套页面。</p></div><button onclick="newProject()">＋ 新建项目</button></div><div id="pf" class="filters"></div><div id="projectCards" class="cards"></div></section>
+<section class="page" id="people"><div class="heading"><div><h1>责任人看板</h1><p>按责任人汇总跨项目任务，选择人员后查看其参与的项目。</p></div></div><div id="peopleHost" class="cards"></div></section>
+<section class="page" id="person"><div id="personHost"></div></section>
+<section class="page" id="detail"><div id="detailHost"></div></section>
+<section class="page" id="quick"><div class="heading"><div><h1>快速填报</h1><p>问卷式填写，一页一题；不确定的字段可以跳过。</p></div></div><div class="wizard" id="wizardHost"></div></section>
+<section class="page" id="tasks"><div class="heading"><div><h1>任务多维表</h1><p>所有项目统一任务数据，自动按项目和类别归类。</p></div><div><button onclick="exportCSV()">导出 WPS 表格</button> <button class="primary" onclick="openFeishuExport()">导出飞书数据</button></div></div><div id="tf" class="filters"></div><div id="taskHost"></div></section>
+<section class="page" id="overview"><div class="heading"><div><h1>项目总览</h1><p>整体进度与任务状态。</p></div><button onclick="exportCSV()">导出 CSV</button></div><div id="overviewHost"></div></section>
+</main></div><button class="fab" onclick="openWizard()">＋</button>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script>
+const cats=['总','机械','硬件','BSW','ASW'],m3cats=['机械','硬件','软件'],steps=['M1-任务需求审查','M2-技术可行性方案论证','M3-产品全周期设计与开发策划','M4-产品详细设计','Q3评审'];
+const initial={projects:[['p1','单管动态','研发',62],['p2','双脉冲控制台','研发',48],['p3','静态','研发',70],['p4','建模','研发',35],['p5','SST模块双脉冲','销售交付',40],['p6','SSP模块双脉冲','销售交付',20],['p7','alaska软件','售后',55]].map(x=>({id:x[0],name:x[1],type:x[2],progress:x[3],ipd:x[2]==='销售交付'})),tasks:[{id:'t1',projectId:'p3',category:'系统',name:'评审并确认单管动静态测试盒接口方案',desc:'确认系统边界与接口',owner:'王琛',planStart:'2026-10-20',planEnd:'2026-10-27',actualStart:'2026-10-21',status:'进行中',completion:60,risk:'中',urgency:'高',output:'接口方案'},{id:'t2',projectId:'p3',category:'机械',name:'确认机柜布局与接口排布方案',owner:'',planStart:'2026-10-24',planEnd:'2026-11-03',status:'未开始',completion:10},{id:'t3',projectId:'p3',category:'硬件',name:'确认母线电容规格与模块适配方案',planStart:'2026-10-18',planEnd:'2026-10-31',actualStart:'2026-10-18',status:'进行中',completion:45,risk:'中'},{id:'t4',projectId:'p3',category:'BSW',name:'开发跨导测量调压板控制方案',planStart:'2026-10-28',planEnd:'2026-11-12',status:'未开始',completion:0},{id:'t5',projectId:'p3',category:'ASW',name:'开发损耗查表数据自动生成功能',planStart:'2026-11-01',planEnd:'2026-11-18',status:'未开始',completion:0},{id:'t6',projectId:'p5',category:'M3',m3Category:'机械',name:'完成A0电容板治具设计',desc:'M3任务',owner:'李工',planStart:'2026-10-28',planEnd:'2026-11-06',status:'进行中',completion:35},{id:'t7',projectId:'p7',category:'售后',name:'修复alaska软件现场反馈问题',owner:'王琛',planStart:'2026-10-25',planEnd:'2026-10-30',status:'进行中',completion:50}],ipd:{p5:{'M1-任务需求审查':true,'M2-技术可行性方案论证':true,'M4-产品详细设计':false,'Q3评审':false},p6:{'M1-任务需求审查':true,'M2-技术可行性方案论证':false,'M4-产品详细设计':false,'Q3评审':false}}};
+let db;try{db=JSON.parse(localStorage.getItem('projectDeskData'))||initial}catch(e){db=initial}
+function canonicalCategory(v){const x=String(v||'').trim();if(['系统','总','System'].includes(x))return '总';if(['BSW','下位机软件','底层软件'].includes(x))return 'BSW';if(['ASW','软件','应用软件','TL-Modeling','TL-同元'].includes(x))return 'ASW';return x}
+let _categoryMigrated=false;(db.tasks||[]).forEach(t=>{const c=canonicalCategory(t.category);if(c!==t.category){t.category=c;_categoryMigrated=true}});if(_categoryMigrated){try{localStorage.setItem('projectDeskData',JSON.stringify(db))}catch(e){}}
+let filter='全部',taskfilter='全部',pid=null,view='table',wiz={step:0,data:{}},pendingTLImport=null;
+let activePerson='',personContext=null,overviewMode='stats',globalGanttProject='全部',globalGanttOwner='全部';
+let ganttMode='week',ganttZoom=1,ganttFit=false,ganttTarget='project';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),attr=esc;
+function save(){localStorage.setItem('projectDeskData',JSON.stringify(db))}
+function go(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('#'+id).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.id===id));if(id==='projects')renderProjects();if(id==='people')renderPeople();if(id==='person')renderPersonProjects();if(id==='tasks')renderTasks();if(id==='overview')renderOverview()}
+function renderProjects(){let fs=['全部','研发','销售交付','售后'];$('#pf').innerHTML=fs.map(x=>'<button class="chip '+(x===filter?'on':'')+'" onclick="filter=\''+x+'\';renderProjects()">'+x+'</button>').join('');$('#projectCards').innerHTML=db.projects.filter(p=>filter==='全部'||p.type===filter).map(p=>'<article class="card" onclick="openProject(\''+p.id+'\')"><span class="tag '+(p.type==='销售交付'?'sales':p.type==='售后'?'after':'')+'">'+p.type+(p.ipd?' · IPD':'')+'</span><h3>'+esc(p.name)+'</h3><div class="bar"><i style="width:'+p.progress+'%"></i></div><div class="muted">'+db.tasks.filter(t=>t.projectId===p.id).length+' 项任务 <span style="float:right">'+p.progress+'%</span></div></article>').join('')}
+function newProject(){let name=prompt('项目名称？');if(!name)return;let type=prompt('项目类别：输入 研发、销售交付、售后','研发');if(!['研发','销售交付','售后'].includes(type)){alert('请输入：研发、销售交付或售后');return}let id='p'+Date.now();db.projects.push({id,name,type,progress:0,ipd:type==='销售交付'});if(type==='销售交付')db.ipd[id]={};save();renderProjects()}
+function newProjectFromWizard(){$('#sheet').innerHTML='<div class="panelhead"><h2>新建项目</h2><button onclick="closeModal()">取消</button></div><div class="formgrid"><label class="full">项目名称<input id="npName" placeholder="例如：3.3 kV DCDC 双脉冲平台"></label><label class="full">项目类型<select id="npType"><option value="研发">研发</option><option value="销售交付">销售交付</option><option value="售后">售后</option></select></label></div><p class="muted">创建后会自动加入项目总表，并继续填写该项目的任务。</p><div class="savebar"><button onclick="closeModal()">取消</button><button class="primary" onclick="saveWizardProject()">创建并继续</button></div>';$('#modal').classList.add('on');setTimeout(()=>$('#npName')?.focus(),0)}
+function saveWizardProject(){let name=$('#npName').value.trim(),type=$('#npType').value;if(!name){alert('请填写项目名称');return}let same=db.projects.find(p=>String(p.name||'').trim().toLowerCase()===name.toLowerCase());if(same&&!confirm('已存在同名项目“'+name+'”，仍然新建一个吗？'))return;let id='p'+Date.now();db.projects.push({id,name,type,progress:0,ipd:type==='销售交付'});if(type==='销售交付')db.ipd[id]={};save();renderProjects();wiz.data.projectId=id;wiz.data.category=type==='售后'?'售后':type==='销售交付'?'M3':'';wiz.data.m3Category='机械';wiz.step=1;closeModal();drawWizard()}
+
+
+function taskOwners(t){return String(t.owner||'').split(/[、,，\/;；]/).map(x=>x.trim()).filter(Boolean)}
+function taskHasOwner(t,name){return taskOwners(t).some(x=>x===name)}
+function ownerNames(){return Array.from(new Set(db.tasks.flatMap(taskOwners))).sort((a,b)=>a.localeCompare(b,'zh-CN'))}
+function renderPeople(){
+ const names=ownerNames();
+ if(!names.length){$('#peopleHost').innerHTML='<div class="panel"><h2>还没有已分配的责任人</h2><p class="muted">在任务编辑或快速填报中填写责任人后，这里会自动生成对应入口。</p></div>';return}
+ $('#peopleHost').innerHTML=names.map(name=>{
+  const tasks=db.tasks.filter(t=>taskHasOwner(t,name)),projects=new Set(tasks.map(t=>t.projectId));
+  const active=tasks.filter(t=>t.status==='进行中').length,done=tasks.filter(t=>t.status==='已完成'||Number(t.completion)>=100).length;
+  const encoded=encodeURIComponent(name).replace(/'/g,'%27');
+  return '<article class="card owner-card" onclick="openPerson(\''+encoded+'\')"><div class="owner-avatar">'+esc(name.slice(0,1))+'</div><h3>'+esc(name)+'</h3><div class="bar"><i style="width:'+(tasks.length?Math.round(tasks.reduce((n,t)=>n+(Number(t.completion)||0),0)/tasks.length):0)+'%"></i></div><div class="muted">'+projects.size+' 个项目 · '+tasks.length+' 项任务</div><div class="muted" style="margin-top:7px">进行中 '+active+' · 已完成 '+done+'</div></article>';
+ }).join('');
+}
+function openPerson(encoded){activePerson=decodeURIComponent(encoded);personContext=null;go('person')}
+function renderPersonProjects(){
+ const name=activePerson;
+ if(!name){$('#personHost').innerHTML='<button onclick="go(\'people\')">← 责任人</button><p class="muted">请先选择责任人。</p>';return}
+ const projects=db.projects.map(p=>({project:p,tasks:db.tasks.filter(t=>t.projectId===p.id&&taskHasOwner(t,name))})).filter(x=>x.tasks.length);
+ const total=projects.reduce((n,x)=>n+x.tasks.length,0);
+ const cards=projects.map(x=>{
+  const p=x.project,ts=x.tasks,avg=Math.round(ts.reduce((n,t)=>n+(Number(t.completion)||0),0)/ts.length);
+  const preview=ts.slice(0,3).map(t=>'<span>· '+esc(t.name||'未命名任务')+'</span>').join('');
+  return '<article class="card owner-project-card" onclick="openPersonProject(\''+encodeURIComponent(name).replace(/'/g,'%27')+'\',\''+attr(p.id)+'\')"><span class="tag '+(p.type==='销售交付'?'sales':p.type==='售后'?'after':'')+'">'+esc(p.type)+(p.ipd?' · IPD':'')+'</span><h3>'+esc(p.name)+'</h3><div class="bar"><i style="width:'+avg+'%"></i></div><div class="muted">'+ts.length+' 项本人任务 <span style="float:right">'+avg+'%</span></div><div class="owner-task-preview">'+preview+(ts.length>3?'<span>还有 '+(ts.length-3)+' 项任务…</span>':'')+'</div></article>';
+ }).join('');
+ $('#personHost').innerHTML='<div class="heading"><div><button onclick="go(\'people\')">← 责任人</button><h1 style="margin-top:12px">'+esc(name)+'</h1><p>参与 '+projects.length+' 个项目 · 共 '+total+' 项任务</p></div></div>'+(cards?'<div class="cards">'+cards+'</div>':'<div class="panel"><p class="muted">这个责任人暂时没有分配任务。</p></div>');
+}
+function openPersonProject(encodedName,id){const name=decodeURIComponent(encodedName);activePerson=name;personContext={owner:name,projectId:id};pid=id;view='table';go('detail');renderDetail()}
+function backToPerson(){personContext=null;go('person')}
+
+
+function openProject(id){personContext=null;pid=id;view='table';go('detail');renderDetail()}
+function renderDetail(){
+ let p=db.projects.find(x=>x.id===pid),allTs=db.tasks.filter(t=>t.projectId===pid);
+ if(!p)return;
+ const scoped=!!(personContext&&personContext.projectId===pid);
+ let ts=scoped?allTs.filter(t=>taskHasOwner(t,personContext.owner)):allTs;
+ const back=scoped?'<button onclick="backToPerson()">← '+esc(personContext.owner)+'的项目</button>':'<button onclick="go(\'projects\')">← 项目</button>';
+ let head='<div class="heading"><div>'+back+'<h1 style="margin-top:12px">'+(scoped?esc(personContext.owner)+' · ':'')+esc(p.name)+'</h1><p>'+(scoped?'责任人视图 · ':'')+esc(p.type)+' · '+ts.length+' 项任务</p></div><div class="desktop"><button class="primary" onclick="openWizard(\''+p.id+'\')">＋ 新任务</button> '+(!scoped&&p.type==='研发'?'<button class="soft" onclick="enterIpd(\''+p.id+'\')">进入 IPD 流程</button>':'')+'</div></div>';
+ let content='';
+ if(scoped){
+  const personCats=Array.from(new Set(ts.map(t=>canonicalCategory(t.category)).filter(Boolean)));
+  content='<div class="panel"><div class="panelhead"><h2>'+esc(personContext.owner)+' · 项目任务看板</h2><button class="primary" onclick="openWizard(\''+p.id+'\')">＋ 新任务</button></div><div class="tabs">'+[['table','多维表'],['kanban','看板'],['gantt','甘特图']].map(v=>'<button class="tab '+(view===v[0]?'on':'')+'" onclick="view=\''+v[0]+'\';renderDetail()">'+v[1]+'</button>').join('')+'</div>'+(view==='table'?table(ts):view==='kanban'?kanban(ts,personCats.length?personCats:['未分类']):gantt(ts))+'</div>';
+ }else if(p.type==='研发')content='<div class="panel"><div class="panelhead"><h2>研发 TL 看板</h2><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button onclick="selectTLFile(\''+p.id+'\')">导入 TL</button><button onclick="exportProjectFeishuXLSX(\''+p.id+'\')">导出飞书 Excel（保留公式）</button><button class="primary" onclick="openWizard(\''+p.id+'\')">＋ 任务</button></div></div><div class="tabs">'+[['table','多维表'],['kanban','看板'],['gantt','甘特图']].map(v=>'<button class="tab '+(view===v[0]?'on':'')+'" onclick="view=\''+v[0]+'\';renderDetail()">'+v[1]+'</button>').join('')+'</div>'+(view==='table'?table(ts):view==='kanban'?kanban(ts,cats):gantt(ts))+'</div>';
+ else if(p.type==='销售交付')content=ipdView(p,ts);else content='<div class="panel"><div class="panelhead"><h2>售后任务</h2><button class="primary" onclick="openWizard(\''+p.id+'\')">＋ 任务</button></div>'+mobileList(ts)+'</div>';
+ $('#detailHost').innerHTML=head+content;
+}
+function statusTone(t){
+ const raw=String(t.legacyStatus||t.status||'').trim(),st=String(t.status||'').trim(),pct=Number(t.completion)||0;
+ if(/超期|overdue/i.test(raw)||st==='已逾期')return 'status-overdue';
+ if(/R&D:100%|已完成|complete|done/i.test(raw)||st==='已完成'||pct>=100)return 'status-done';
+ if(/Hold|搁置/i.test(raw)||st==='搁置')return 'status-hold';
+ if(/SIR:51-80%|R&D:81-99%|Reviewed:90%|评审/i.test(raw))return 'status-review';
+ if(/Ongoing:1-50%|SIR:1-50%|进行中/i.test(raw)||st==='进行中')return 'status-progress';
+ return 'status-todo';
+}
+function statusBadge(t){return '<span class="status-badge '+statusTone(t)+'">'+esc(t.legacyStatus||t.status||'未开始')+'</span>'}
+function categoryColor(c){return ({'系统':'#4472c4','总':'#4472c4','机械':'#2f855a','硬件':'#b7791f','BSW':'#7c3aed','下位机软件':'#7c3aed','ASW':'#c2417a','软件':'#c2417a'})[c]||'#64748b'}
+function table(ts){let headers=['任务名称','大类','责任人','计划开始','计划结束','实际开始','实际结束','状态','进度'];let rows=ts.map(t=>'<tr onclick="editTask(\''+t.id+'\')"><td><b>'+esc(t.name)+'</b><div class="muted">'+esc(t.desc||'')+'</div></td><td>'+esc(t.category)+'</td><td>'+esc(t.owner||'')+'</td><td>'+ (t.planStart||'')+'</td><td>'+(t.planEnd||'')+'</td><td>'+(t.actualStart||'')+'</td><td>'+(t.actualEnd||'')+'</td><td>'+statusBadge(t)+'</td><td>'+(t.completion||0)+'%</td></tr>').join('');return '<div class="tablewrap"><table class="tbl"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</thead><tbody>'+rows+'</tbody></table></div>'+mobileList(ts)}
+function mobileList(ts){return '<div class="mobilelist">'+ts.map(t=>'<div class="task" onclick="editTask(\''+t.id+'\')"><b>'+esc(t.name||'未命名任务')+'</b><div class="taskmeta"><span>'+esc(t.category||'')+'</span><span>'+esc(t.owner||'未分配')+'</span><span>'+(t.planStart||'未排期')+'</span>'+statusBadge(t)+'<span>'+(t.completion||0)+'%</span></div></div>').join('')+'</div>'}
+function kanban(ts,cs){return '<div class="kanban">'+cs.map(c=>'<div class="lane" style="--lane-accent:'+categoryColor(c)+'"><h4>'+c+' · '+ts.filter(t=>canonicalCategory(t.category)===canonicalCategory(c)).length+'</h4>'+ts.filter(t=>canonicalCategory(t.category)===canonicalCategory(c)).map(t=>'<div class="mini" onclick="editTask(\''+t.id+'\')"><b>'+esc(t.name)+'</b><div class="muted">'+esc(t.owner||'未分配')+' · '+(t.completion||0)+'%</div>'+statusBadge(t)+'</div>').join('')+'</div>').join('')+'</div>'}
+
+function ganttDay(v){
+ const m=String(v||'').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+ if(!m)return null;
+ return Math.floor(Date.UTC(+m[1],+m[2]-1,+m[3])/86400000);
+}
+function ganttDate(n){
+ const d=new Date(n*86400000),pad=x=>String(x).padStart(2,'0');
+ return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());
+}
+function ganttTicks(min,max,mode){
+ const out=[];
+ if(mode==='month'){
+  const d=new Date(min*86400000);let y=d.getUTCFullYear(),m=d.getUTCMonth();
+  if(Date.UTC(y,m,1)/86400000<min){m++;if(m>11){m=0;y++}}
+  for(let guard=0;guard<240;guard++){
+   const day=Math.floor(Date.UTC(y,m,1)/86400000);if(day>max)break;
+   out.push({day,label:y+'/'+String(m+1).padStart(2,'0')});
+   m++;if(m>11){m=0;y++}
+  }
+ }else{
+  const step=mode==='day'?1:7;
+  for(let day=min;day<=max;day+=step)out.push({day,label:ganttDate(day).slice(5)});
+ }
+ return out;
+}
+function gantt(ts,target='project'){
+ ganttTarget=target;
+ const scheduled=ts.map(t=>{
+  let start=ganttDay(t.planStart),end=ganttDay(t.planEnd);
+  if(start===null&&end===null)return null;
+  if(start===null)start=end;if(end===null)end=start;
+  if(end<start){const x=start;start=end;end=x}
+  return {task:t,start,end};
+ }).filter(Boolean);
+ const unscheduled=ts.filter(t=>!t.planStart&&!t.planEnd);
+ if(!scheduled.length)return '<div class="panel"><p class="muted">暂无已排期任务。填写计划开始或计划结束日期后，会自动生成甘特图。</p>'+(unscheduled.length?'<p class="muted">未排期任务：'+unscheduled.length+' 项</p>':'')+'</div>';
+ const min=Math.min(...scheduled.map(x=>x.start)),max=Math.max(...scheduled.map(x=>x.end)),days=Math.max(1,max-min+1);
+ const base={day:34,week:18,month:7}[ganttMode]||18;
+ let px=base*ganttZoom;
+ const leftWidth=window.innerWidth<=760?362:432;
+ if(ganttFit){
+  const mainWidth=document.querySelector('main')?.clientWidth||window.innerWidth||1200;
+  px=Math.max(4,Math.min(base,(mainWidth-leftWidth-48)/days));
+ }
+ const width=Math.max(560,Math.ceil(days*px));
+ const ticks=ganttTicks(min,max,ganttMode);
+ const axisTicks=ticks.map(x=>'<i class="gantt-tick" style="left:'+((x.day-min)*px)+'px">'+esc(x.label)+'</i>').join('');
+ const grid=ticks.map(x=>'<i class="gantt-gridline" style="left:'+((x.day-min)*px)+'px"></i>').join('');
+ const today=ganttDay(ganttDate(Math.floor(Date.now()/86400000)));
+ const todayX=today>=min&&today<=max?(today-min)*px:null;
+ const rows=scheduled.sort((a,b)=>a.start-b.start).map(x=>{
+  const t=x.task,barLeft=(x.start-min)*px,barWidth=Math.max(9,(x.end-x.start+1)*px-3);
+  const startLabel=t.planStart||'未设置',endLabel=t.planEnd||'未设置';
+  const fullDates=startLabel+' → '+endLabel;
+  const barText=barWidth>=190?fullDates:'';
+  const color=categoryColor(canonicalCategory(t.category));
+  const title=(t.name||'未命名任务')+'\n计划：'+fullDates+'\n负责人：'+(t.owner||'未分配')+'\n完成度：'+(Number(t.completion)||0)+'%';
+  return '<div class="gantt-row" style="--gantt-timeline-width:'+width+'px"><div class="gantt-cell gantt-category">'+esc(t.category||'未分类')+'</div><div class="gantt-cell"><div class="gantt-task-name">'+esc(t.name||'未命名任务')+'</div><div class="gantt-task-dates">'+esc(fullDates)+'</div></div><div class="gantt-cell gantt-owner">'+esc(t.owner||'未分配')+'</div><div class="gantt-track" style="width:'+width+'px">'+grid+(todayX===null?'':'<i class="gantt-today" style="left:'+todayX+'px"></i>')+'<div class="gantt-bar" title="'+attr(title)+'" onclick="editTask(\''+attr(t.id)+'\')" style="left:'+barLeft+'px;width:'+barWidth+'px;background:'+color+'">'+esc(barText)+'</div></div></div>';
+ }).join('');
+ const unscheduledHtml=unscheduled.length?'<div class="gantt-unscheduled"><b>未排期任务 · '+unscheduled.length+' 项</b><div class="gantt-unscheduled-list">'+unscheduled.map(t=>'<div class="gantt-unscheduled-item"><b>'+esc(t.category||'未分类')+'</b><span>'+esc(t.name||'未命名任务')+'</span><span>'+esc(t.owner||'未分配')+'</span><button onclick="editTask(\''+attr(t.id)+'\')">编辑</button></div>').join('')+'</div></div>':'';
+ const modeButton=(key,label)=>'<button class="chip '+(ganttMode===key?'on':'')+'" onclick="setGanttMode(\''+key+'\')">'+label+'</button>';
+ return '<div class="gantt-shell"><div class="gantt-toolbar"><span class="muted">时间尺度</span>'+modeButton('day','日')+modeButton('week','周')+modeButton('month','月')+'<span style="width:8px"></span><button onclick="zoomGantt(-1)">−</button><span class="zoom-readout">'+Math.round(ganttZoom*100)+'%</span><button onclick="zoomGantt(1)">＋</button><button class="soft" onclick="fitGantt()">适应全部</button></div><div class="gantt-meta">计划日期范围：'+ganttDate(min)+' 至 '+ganttDate(max)+' · '+scheduled.length+' 项已排期任务'+(unscheduled.length?' · '+unscheduled.length+' 项未排期':'')+'</div><div class="gantt-scroll"><div class="gantt-canvas"><div class="gantt-axis" style="--gantt-timeline-width:'+width+'px"><div>类别</div><div>任务描述 / 计划日期</div><div>负责人</div><div class="gantt-axis-track" style="width:'+width+'px">'+axisTicks+(todayX===null?'':'<i class="gantt-today" style="left:'+todayX+'px"></i>')+'</div></div>'+rows+'</div></div>'+unscheduledHtml+'</div>';
+}
+function setGanttMode(mode){ganttMode=mode;ganttZoom=1;ganttFit=false;refreshGantt()}
+function zoomGantt(direction){ganttFit=false;ganttZoom=Math.max(.5,Math.min(4,Math.round(ganttZoom*(direction>0?1.25:.8)*100)/100));refreshGantt()}
+function fitGantt(){ganttFit=true;refreshGantt()}
+function refreshGantt(){if(ganttTarget==='global')renderOverview();else renderDetail()}
+
+function ipdView(p,ts){let s=db.ipd[p.id]||{};return '<div class="panel"><div class="panelhead"><h2>IPD 销售交付流程</h2><span class="tag sales">M1 → M2 → M3 → M4 → Q3</span></div><div class="steps">'+steps.map(x=>{if(x.startsWith('M3'))return '<div class="step"><strong>M3</strong><div><b>产品全周期设计与开发策划</b><small>'+ts.filter(t=>t.category==='M3').length+' 项任务</small></div><button class="soft" onclick="document.getElementById(\'m3\').scrollIntoView({behavior:\'smooth\'})">展开</button></div>';let on=!!s[x];return '<div class="step '+(on?'done':'')+'"><strong>'+x.split('-')[0]+'</strong><div><b>'+x.split('-').slice(1).join('-')+'</b><small>'+(on?'已完成':'待完成')+'</small></div><button class="toggle '+(on?'on':'')+'" onclick="toggleStep(\''+p.id+'\',\''+x+'\')"><i></i></button></div>'}).join('')+'</div></div><div class="panel" id="m3"><div class="panelhead"><div><h2>M3 策划任务</h2><small class="muted">任务描述 · 类别 · 责任人 · 时间节点</small></div><button class="primary" onclick="openWizard(\''+p.id+'\',true)">＋ M3 任务</button></div>'+table(ts.filter(t=>t.category==='M3'))+'</div>'}
+function enterIpd(id){if(!confirm('将此项目切换到销售交付 / IPD 流程？原研发任务保留。'))return;let p=db.projects.find(x=>x.id===id);p.type='销售交付';p.ipd=true;db.ipd[id]={};save();renderProjects();renderDetail()}
+function toggleStep(id,s){db.ipd[id]=db.ipd[id]||{};db.ipd[id][s]=!db.ipd[id][s];save();renderDetail()}
+function renderTasks(){let fs=['全部','研发','销售交付','售后'];$('#tf').innerHTML=fs.map(x=>'<button class="chip '+(taskfilter===x?'on':'')+'" onclick="taskfilter=\''+x+'\';renderTasks()">'+x+'</button>').join('');let ps=Object.fromEntries(db.projects.map(p=>[p.id,p]));$('#taskHost').innerHTML=table(db.tasks.filter(t=>taskfilter==='全部'||ps[t.projectId]?.type===taskfilter))}
+
+function renderGlobalGantt(){
+ const projectOptions=['全部'].concat(db.projects.map(p=>p.id));
+ const ownerOptions=['全部','未分配'].concat(ownerNames());
+ if(!projectOptions.includes(globalGanttProject))globalGanttProject='全部';
+ if(!ownerOptions.includes(globalGanttOwner))globalGanttOwner='全部';
+ const pSelect='<label>项目<select onchange="setGlobalGanttProject(this.value)">'+projectOptions.map(id=>{
+  const p=db.projects.find(x=>x.id===id);const value=id==='全部'?'全部':id,label=id==='全部'?'全部项目':(p?.name||id);
+  return '<option value="'+attr(value)+'" '+(globalGanttProject===value?'selected':'')+'>'+esc(label)+'</option>';
+ }).join('')+'</select></label>';
+ const oSelect='<label>责任人<select onchange="setGlobalGanttOwner(this.value)">'+ownerOptions.map(name=>'<option value="'+attr(name)+'" '+(globalGanttOwner===name?'selected':'')+'>'+(name==='全部'?'全部责任人':name==='未分配'?'未分配':esc(name))+'</option>').join('')+'</select></label>';
+ let tasks=db.tasks.filter(t=>(globalGanttProject==='全部'||t.projectId===globalGanttProject)&&(globalGanttOwner==='全部'||(globalGanttOwner==='未分配'?!taskOwners(t).length:taskHasOwner(t,globalGanttOwner))));
+ return '<div class="panel"><div class="panelhead"><h2>跨项目总甘特图</h2><span class="muted">'+tasks.length+' 项任务</span></div><div class="gantt-filters">'+pSelect+oSelect+'</div></div>'+gantt(tasks,'global');
+}
+function setGlobalGanttProject(v){globalGanttProject=v;renderOverview()}
+function setGlobalGanttOwner(v){globalGanttOwner=v;renderOverview()}
+function renderOverview(){
+ const done=db.tasks.filter(t=>t.status==='已完成'||Number(t.completion)>=100).length,active=db.tasks.filter(t=>t.status==='进行中').length,avg=db.tasks.length?Math.round(db.tasks.reduce((s,t)=>s+(+t.completion||0),0)/db.tasks.length):0;
+ const tabs='<div class="tabs"><button class="tab '+(overviewMode==='stats'?'on':'')+'" onclick="overviewMode=\'stats\';renderOverview()">统计总览</button><button class="tab '+(overviewMode==='gantt'?'on':'')+'" onclick="overviewMode=\'gantt\';ganttTarget=\'global\';renderOverview()">总甘特图</button></div>';
+ const body=overviewMode==='gantt'?renderGlobalGantt():'<div class="kpis"><div class="panel"><b>'+db.projects.length+'</b><span>项目数</span></div><div class="panel"><b>'+db.tasks.length+'</b><span>任务数</span></div><div class="panel"><b>'+active+'</b><span>进行中</span></div><div class="panel"><b>'+avg+'%</b><span>平均完成度</span></div><div class="panel"><b>'+done+'</b><span>已完成</span></div><div class="panel"><b>'+ownerNames().length+'</b><span>责任人数</span></div></div>';
+ $('#overviewHost').innerHTML=tabs+body;
+}
+
+const qs=['project','category','name','desc','owner','dates','status'];function openWizard(id,m3=false){go('quick');startWizard(id,m3)}function startWizard(id,m3=false){wiz={step:id?1:0,data:{projectId:id||'',category:m3?'M3':''}};drawWizard()}function wset(k,v){wiz.data[k]=v;drawWizard()}function skip(){wiz.step++;if(wiz.step>=qs.length)submitWizard();else drawWizard()}function next(){wiz.step++;if(wiz.step>=qs.length)submitWizard();else drawWizard()}function prev(){if(wiz.step)wiz.step--;else{go('projects');return}drawWizard()}
+function drawWizard(){let d=wiz.data,q=qs[wiz.step],p=db.projects.find(x=>x.id===d.projectId),h='';if(q==='project')h='<div class="muted">第 1 题 · 选择项目</div><h2>这条任务属于哪个项目？</h2><div style="margin-bottom:12px"><button class="primary" onclick="newProjectFromWizard()">＋ 新建项目</button></div><div class="options">'+db.projects.map(x=>'<button class="option '+(d.projectId===x.id?'sel':'')+'" onclick="wset(\'projectId\',\''+x.id+'\');setTimeout(next,100)"><b>'+esc(x.name)+'</b><div class="muted">'+x.type+'</div></button>').join('')+'</div>';
+else if(q==='category'){let cs=p?.type==='研发'?cats:p?.type==='销售交付'?['M3']:['售后'];h='<div class="muted">任务归类</div><h2>'+(p?.type==='销售交付'?'该项目的执行任务归入 M3。':'选择任务大类')+'</h2><div class="options">'+cs.map(c=>'<button class="option '+(d.category===c?'sel':'')+'" onclick="wset(\'category\',\''+c+'\');'+(c==='M3'?'wiz.data.m3Category=wiz.data.m3Category||\'机械\';':'')+'setTimeout(next,100)">'+c+'</button>').join('')+'</div>';if(p?.type==='销售交付')h+='<div class="field" style="margin-top:12px">M3 类别<select onchange="wiz.data.m3Category=this.value"><option>机械</option><option>硬件</option><option>软件</option></select></div>'}
+else if(q==='name')h='<div class="muted">任务名称</div><h2>一句话写清楚要做什么</h2><div class="field"><input placeholder="例如：完成驱动板接口定义" value="'+attr(d.name||'')+'" oninput="wiz.data.name=this.value"></div>';
+else if(q==='desc')h='<div class="muted">任务描述</div><h2>需要补充哪些细节？</h2><div class="field"><textarea placeholder="目标、范围、注意事项……" oninput="wiz.data.desc=this.value">'+esc(d.desc||'')+'</textarea></div>';
+else if(q==='owner')h='<div class="muted">责任人</div><h2>谁负责？</h2><div class="field"><input placeholder="直接写名字，不需要账号" value="'+attr(d.owner||'')+'" oninput="wiz.data.owner=this.value"></div>';
+else if(q==='dates')h='<div class="muted">时间节点</div><h2>计划什么时候做？</h2><div class="fieldrow"><label>开始<input type="date" value="'+(d.planStart||'')+'" onchange="wiz.data.planStart=this.value"></label><label>结束<input type="date" value="'+(d.planEnd||'')+'" onchange="wiz.data.planEnd=this.value"></label></div><p class="muted">保存后甘特图自动生成。</p>';
+else h='<div class="muted">进度状态</div><h2>目前做到哪一步？</h2><div class="field"><select onchange="wiz.data.status=this.value"><option>未开始</option><option>进行中</option><option>已完成</option><option>已逾期</option></select><label>完成度 <b id="pct">'+(d.completion||0)+'%</b></label><input type="range" min="0" max="100" step="5" value="'+(d.completion||0)+'" oninput="wiz.data.completion=+this.value;document.getElementById(\'pct\').textContent=this.value+\'%\'"></div>';
+$('#wizardHost').innerHTML='<div class="wizcard"><div class="segments">'+qs.map((_,i)=>'<i class="'+(i<=wiz.step?'on':'')+'"></i>').join('')+'</div>'+h+'<div class="wizfoot"><button onclick="prev()">上一步</button><div><button onclick="skip()">跳过</button> <button class="primary" onclick="next()">'+(wiz.step===qs.length-1?'保存任务':'下一步')+'</button></div></div></div>'}
+function submitWizard(){let d=wiz.data;if(!d.projectId){alert('请选择项目');wiz.step=0;drawWizard();return}db.tasks.push({id:'t'+Date.now(),projectId:d.projectId,category:d.category||'',m3Category:d.m3Category||'',name:d.name||'未命名任务',desc:d.desc||'',owner:d.owner||'',planStart:d.planStart||'',planEnd:d.planEnd||'',actualStart:'',actualEnd:'',status:d.status||'未开始',completion:+d.completion||0,risk:'',urgency:'',output:''});save();openProject(d.projectId)}
+function editTask(id){let t=db.tasks.find(x=>x.id===id),p=db.projects.find(x=>x.id===t.projectId),cs=p?.type==='研发'?cats:p?.type==='销售交付'?['M3']:['售后'];$('#sheet').innerHTML='<div class="panelhead"><h2>编辑任务</h2><button onclick="closeModal()">关闭</button></div><div class="formgrid"><label class="full">任务名称<input id="en" value="'+attr(t.name||'')+'"></label><label>类别<select id="ec">'+cs.map(c=>'<option '+(t.category===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label>'+(p?.type==='销售交付'?'<label>M3 类别<select id="em3">'+m3cats.map(c=>'<option '+(t.m3Category===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label>':'')+'<label class="full">任务描述<textarea id="ed">'+esc(t.desc||'')+'</textarea></label><label>责任人<input id="eo" value="'+attr(t.owner||'')+'"></label><label>状态<select id="es">'+['未开始','进行中','已完成','已逾期'].map(c=>'<option '+(t.status===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label><label>计划开始<input id="eps" type="date" value="'+(t.planStart||'')+'"></label><label>计划结束<input id="epe" type="date" value="'+(t.planEnd||'')+'"></label><label>实际开始<input id="eas" type="date" value="'+(t.actualStart||'')+'"></label><label>实际结束<input id="eae" type="date" value="'+(t.actualEnd||'')+'"></label><label>完成度 %<input id="epct" type="number" min="0" max="100" value="'+(t.completion||0)+'"></label><label>输出物<input id="eout" value="'+attr(t.output||'')+'"></label></div><div class="savebar"><button onclick="delTask(\''+id+'\')">删除</button><button class="primary" onclick="saveTask(\''+id+'\')">保存</button></div>';$('#modal').classList.add('on')}
+function closeModal(){$('#modal').classList.remove('on')}function saveTask(id){let t=db.tasks.find(x=>x.id===id);Object.assign(t,{name:$('#en').value,legacyStatus:'',category:$('#ec').value,desc:$('#ed').value,owner:$('#eo').value,status:$('#es').value,planStart:$('#eps').value,planEnd:$('#epe').value,actualStart:$('#eas').value,actualEnd:$('#eae').value,completion:+$('#epct').value||0,output:$('#eout').value});if($('#em3'))t.m3Category=$('#em3').value;save();closeModal();renderDetail();renderTasks()}function delTask(id){if(!confirm('删除任务？'))return;db.tasks=db.tasks.filter(t=>t.id!==id);save();closeModal();renderDetail();renderTasks()}
+
+const tlSheetMap=[
+ {sheet:'TL-系统',aliases:['TL-系统','TL系统'],category:'总'},
+ {sheet:'TL-机械',aliases:['TL-机械','TL机械'],category:'机械'},
+ {sheet:'TL-硬件',aliases:['TL-硬件','TL硬件'],category:'硬件'},
+ {sheet:'TL-BSW',aliases:['TL-BSW','TLBSW','BSW','下位机软件'],category:'BSW'},
+ {sheet:'TL-ASW',aliases:['TL-ASW','TLASW','ASW','软件'],category:'ASW'},
+ {sheet:'TL-Modeling',aliases:['TL-Modeling','TLModeling'],category:'ASW'},
+ {sheet:'TL-同元',aliases:['TL-同元','TL同元'],category:'ASW'}
+];
+const tlHeaders=[
+'序号\n NO','任务名称\n Task Name','任务描述(遵循smart原则)\n Task Description\n (Follow the SMART principle)','前置任务项\n Pre-step','输出物\n Deliverables List','风险项等级\n Risk Level','紧急程度\n Emergency Level','责任人\n Task Owner','指导人\n （可选）\n Supervisor\n (Optional)','计划开始时间\n Planed Start','计划结束时间\n Planed End','PM查看（隐藏列）颗粒度＞14天标黄\n （自带公式）','任务评审人\n Reviewer','任务状态\n Status','超期提醒\n （未按照计划时间完成任务）\n (自带公式）','实际开始时间\n Actual Start Time','实际结束时间\n Actual End Time','完成时间差异（Day）\n （自带公式）','超期原因\n (delay reason)'
+];
+function tlExcelSerial(v){
+ if(v===null||v===undefined||v==='')return '';
+ if(typeof v==='number')return v;
+ const x=String(v).trim();let m=x.match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);let ms;
+ if(m)ms=Date.UTC(+m[1],+m[2]-1,+m[3]);else{const d=new Date(x);if(isNaN(d))return x;ms=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())}
+ return Math.floor(ms/86400000)+25569;
+}
+function tlExportStatus(t){
+ const raw=String(t.legacyStatus||'').trim();if(raw)return raw;
+ const s=String(t.status||'').trim();const pct=Number(t.completion)||0;
+ const valid=['TBD:0%','Ongoing:1-50%','SIR:51-80%','Reviewed:90%','R&D:100%','Hold'];
+ if(valid.includes(s))return s;
+ if(s==='已完成'||pct>=100)return 'R&D:100%';
+ if(s==='进行中'||s==='已逾期'){if(pct<=0&&s!=='已逾期')return 'TBD:0%';if(pct<=50)return 'Ongoing:1-50%';if(pct<=80)return 'SIR:51-80%';return 'Reviewed:90%'}
+ return 'TBD:0%';
+}
+function tlExcelDate(v){
+ if(v===null||v===undefined||v==='')return null;
+ if(v instanceof Date&&!isNaN(v))return new Date(Date.UTC(v.getFullYear(),v.getMonth(),v.getDate()));
+ const x=String(v).trim();let m=x.match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+ if(m)return new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
+ const d=new Date(x);return isNaN(d)?null:new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+}
+function tlBuildWorksheet(wb,map,ts){
+ const ws=wb.addWorksheet(map.sheet);
+ const groupRow=['任务简介 Task Introduction','','','','','风险&紧急度\n Risk & Emergency','','资源 Resource','','时间计划 Planed Time','','','评审&任务状态\n Review & Task status','','','时间监控 Monitor time','','偏差 Discrepancy','复盘'];
+ ws.addRow(groupRow);
+ ws.addRow(tlHeaders.slice());
+ ws.mergeCells('A1:E1');ws.mergeCells('F1:G1');ws.mergeCells('H1:I1');ws.mergeCells('J1:L1');ws.mergeCells('M1:O1');ws.mergeCells('P1:Q1');
+ const widths=[13,34,46,22,28,12,12,16,16,15,15,14,15,19,16,15,15,18,26];
+ ws.columns=widths.map(width=>({width}));
+ ws.getRow(1).height=34;ws.getRow(2).height=60;
+ ws.views=[{state:'frozen',ySplit:2}];
+ const maxRow=Math.max(200,ts.length+2);
+ ws.autoFilter={from:{row:2,column:1},to:{row:Math.max(2,ts.length+2),column:19}};
+ ts.forEach(t=>{
+  const row=ws.addRow([
+   t.wbs||'',t.name||'',t.desc||'',t.predecessor||'',t.output||'',t.risk||'',t.urgency||'',t.owner||'',t.supervisor||'',
+   tlExcelDate(t.planStart),tlExcelDate(t.planEnd),null,t.reviewer||'',tlExportStatus(t),null,
+   tlExcelDate(t.actualStart),tlExcelDate(t.actualEnd),null,t.delayReason||''
+  ]);
+  const n=row.number;
+  row.getCell(12).value={formula:'IF(AND(J'+n+'<>"",K'+n+'<>""),K'+n+'-J'+n+'+1,"")'};
+  row.getCell(15).value={formula:'IF(AND(K'+n+'<>"",N'+n+'<>"R&D:100%",TODAY()>K'+n+'),"超期","")'};
+  row.getCell(18).value={formula:'IF(AND(Q'+n+'<>"",K'+n+'<>""),Q'+n+'-K'+n+',"")'};
+  const statusValue=tlExportStatus(t),statusCell=row.getCell(14);
+  const fill=(argb)=>({type:'pattern',pattern:'solid',fgColor:{argb}});
+  if(/R&D:100%/.test(statusValue)){statusCell.fill=fill('FFE2F0D9');statusCell.font={bold:true,color:{argb:'FF375623'}}}
+  else if(/TBD:0%|Hold/.test(statusValue)){statusCell.fill=fill('FFE7E6E6');statusCell.font={color:{argb:'FF595959'}}}
+  else if(/SIR:51-80%|R&D:81-99%|Reviewed:90%/.test(statusValue)){statusCell.fill=fill('FFFFF2CC');statusCell.font={bold:true,color:{argb:'FF7F6000'}}}
+  else if(/Ongoing:1-50%|SIR:1-50%/.test(statusValue)){statusCell.fill=fill('FFDBEAFE');statusCell.font={bold:true,color:{argb:'FF1D4ED8'}}}
+  const plannedStart=row.getCell(10).value,plannedEnd=row.getCell(11).value;
+  if(plannedStart instanceof Date&&plannedEnd instanceof Date){
+   const days=Math.floor((plannedEnd.getTime()-plannedStart.getTime())/86400000)+1;
+   if(days>14){row.getCell(12).fill=fill('FFFFF2CC');row.getCell(12).font={bold:true,color:{argb:'FF9C6500'}}}
+   const today=new Date();today.setHours(0,0,0,0);
+   if(plannedEnd<today&&!/R&D:100%/.test(statusValue)){row.getCell(15).fill=fill('FFF4CCCC');row.getCell(15).font={bold:true,color:{argb:'FF9C0006'}}}
+  }
+  [10,11,16,17].forEach(c=>{row.getCell(c).numFmt='yyyy-mm-dd'});
+  [1,2,3,4,5,6,7,8,9,13,14,15,19].forEach(c=>{row.getCell(c).alignment={vertical:'top',wrapText:true}});
+  [12,18].forEach(c=>{row.getCell(c).numFmt='0';row.getCell(c).alignment={horizontal:'center',vertical:'center'}});
+ });
+ // Data validation remains available even in blank rows, so users can keep adding TL tasks.
+ ws.dataValidations.add('F3:F'+maxRow,{
+  type:'list',allowBlank:true,formulae:['"低,中,高"'],showErrorMessage:true,errorStyle:'stop',
+  errorTitle:'风险等级无效',error:'请选择：低、中或高',showInputMessage:true,promptTitle:'风险等级',prompt:'从下拉列表选择低、中或高。'
+ });
+ ws.dataValidations.add('G3:G'+maxRow,{
+  type:'list',allowBlank:true,formulae:['"低,中,高"'],showErrorMessage:true,errorStyle:'stop',
+  errorTitle:'紧急程度无效',error:'请选择：低、中或高',showInputMessage:true,promptTitle:'紧急程度',prompt:'从下拉列表选择低、中或高。'
+ });
+ ws.dataValidations.add('N3:N'+maxRow,{
+  type:'list',allowBlank:true,formulae:['"TBD:0%,Ongoing:1-50%,SIR:51-80%,Reviewed:90%,R&D:100%,Hold"'],
+  showErrorMessage:true,errorStyle:'stop',errorTitle:'任务状态无效',
+  error:'请从任务状态下拉列表中选择。',showInputMessage:true,promptTitle:'任务状态',
+  prompt:'TBD、Ongoing、SIR、Reviewed、R&D 或 Hold。'
+ });
+ // Header styling and readable body formatting.
+ for(let c=1;c<=19;c++){
+  const h=ws.getRow(1).getCell(c);h.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF4472C4'}};
+  h.font={bold:true,color:{argb:'FFFFFFFF'},size:10};
+  h.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+  const sub=ws.getRow(2).getCell(c);sub.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFD9EAF7'}};
+  sub.font={bold:true,color:{argb:'FF203864'},size:10};
+  sub.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+ }
+ for(let r=3;r<=ws.rowCount;r++){
+  const row=ws.getRow(r);row.height=36;
+  for(let c=1;c<=19;c++){
+   const cell=row.getCell(c);
+   cell.alignment=cell.alignment||{vertical:'top',wrapText:true};
+   cell.border={bottom:{style:'hair',color:{argb:'FFD7DEEA'}}};
+  }
+ }
+ if(ts.length){
+  const last=Math.max(3,ts.length+2);
+  ws.addConditionalFormatting({ref:'L3:L'+last,rules:[{
+   type:'cellIs',operator:'greaterThan',formulae:[14],
+   style:{font:{bold:true,color:{argb:'FF9C6500'}},fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF2CC'}}}
+  }]});
+  ws.addConditionalFormatting({ref:'O3:O'+last,rules:[{
+   type:'expression',formulae:['O3="超期"'],
+   style:{font:{bold:true,color:{argb:'FF9C0006'}},fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFF4CCCC'}}}
+  }]});
+  ws.addConditionalFormatting({ref:'N3:N'+last,rules:[
+   {type:'expression',formulae:['N3="R&D:100%"'],style:{font:{bold:true,color:{argb:'FF375623'}},fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F0D9'}}}},
+   {type:'expression',formulae:['OR(N3="SIR:51-80%",N3="R&D:81-99%",N3="Reviewed:90%")'],style:{font:{bold:true,color:{argb:'FF7F6000'}},fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF2CC'}}}},
+   {type:'expression',formulae:['OR(N3="TBD:0%",N3="Hold")'],style:{font:{color:{argb:'FF595959'}},fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFE7E6E6'}}}},
+   {type:'expression',formulae:['OR(N3="Ongoing:1-50%",N3="SIR:1-50%")'],style:{font:{bold:true,color:{argb:'FF1D4ED8'}},fill:{type:'pattern',pattern:'solid',fgColor:{argb:'FFDBEAFE'}}}}
+  ]});
+ }
+ return ws;
+}
+function buildProjectTLWorkbook(projectId){
+ const p=db.projects.find(x=>x.id===projectId);if(!p||p.type!=='研发')return null;
+ if(!window.ExcelJS)return null;
+ const wb=new ExcelJS.Workbook();
+ wb.creator='Project Desk';wb.subject='研发 TL';wb.title='TL - '+p.name;
+ wb.calcProperties={calcMode:'auto',fullCalcOnLoad:true,forceFullCalc:true};
+ tlSheetMap.forEach((map,ci)=>{
+  const ts=db.tasks.filter(t=>t.projectId===projectId&&canonicalCategory(t.category)===map.category)
+   .slice().sort((a,b)=>String(a.wbs||'').localeCompare(String(b.wbs||''),undefined,{numeric:true}))
+   .map((t,i)=>Object.assign({},t,{wbs:t.wbs||('1.'+(ci+1)+'.'+(i+1))}));
+  tlBuildWorksheet(wb,map,ts);
+ });
+ return {wb,p};
+}
+function showExportMessage(message,isError=false){
+ let el=document.getElementById('exportFeedback');
+ if(!el){el=document.createElement('div');el.id='exportFeedback';el.style.cssText='position:fixed;z-index:99999;right:16px;bottom:16px;max-width:min(520px,calc(100vw - 32px));padding:12px 16px;border-radius:10px;box-shadow:0 4px 22px #0002;font:14px/1.5 system-ui,sans-serif;white-space:pre-wrap';document.body.appendChild(el)}
+ el.textContent=message;el.style.background=isError?'#fff0f0':'#edf8f0';el.style.color=isError?'#9b1c1c':'#176b35';el.style.border=isError?'1px solid #f0b6b6':'1px solid #b6e1c2';el.style.display='block';
+ clearTimeout(window.__exportFeedbackTimer);window.__exportFeedbackTimer=setTimeout(()=>{el.style.display='none'},8000);
+}
+async function downloadExcelJSWorkbook(built,filename){
+ const buffer=await built.wb.xlsx.writeBuffer();
+ const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+async function runTLExport(projectId,filenamePrefix){
+ try{
+  if(!window.ExcelJS)throw new Error('Excel 导出组件 ExcelJS 没有加载。可能是网络/CDN 被拦截，请刷新或换网络后重试。');
+  showExportMessage('正在生成 TL 工作簿，请稍候…');
+  const built=buildProjectTLWorkbook(projectId);
+  if(!built)throw new Error('未找到研发项目，请返回项目列表后重新进入该项目。');
+  const safe=built.p.name.replace(/[\\/:*?"<>|]/g,'_');
+  await downloadExcelJSWorkbook(built,filenamePrefix+safe+'.xlsx');
+  showExportMessage('已生成 '+filenamePrefix+safe+'.xlsx。如果没有自动下载，请检查浏览器下载栏或下载权限。');
+ }catch(e){
+  console.error('TL export failed:',e);
+  showExportMessage('导出失败：'+(e&&e.message?e.message:String(e)),true);
+ }
+}
+async function exportTL(projectId){return runTLExport(projectId,'TL_')}
+async function exportProjectFeishuXLSX(projectId){return runTLExport(projectId,'飞书表格_TL_')}
+function tlNorm(v){return String(v??'').trim().toLowerCase().replace(/[\s_\-（）():：·]+/g,'')}
+function tlFindCol(headers,aliases){const hs=headers.map(tlNorm),aa=aliases.map(tlNorm);for(const a of aa){const exact=hs.findIndex(h=>h===a);if(exact>=0)return exact}return hs.findIndex(h=>aa.some(a=>h.includes(a)))}
+function tlCell(row,i){return i>=0?(row[i]??''):''}
+function tlText(v){if(v===null||v===undefined)return '';if(v instanceof Date)return v.toISOString().slice(0,10);return String(v).trim()}
+function tlDate(v){if(v===null||v===undefined||v==='')return '';if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);if(typeof v==='number'&&v>20000&&v<80000&&window.XLSX){const d=XLSX.SSF.parse_date_code(v);if(d)return String(d.y).padStart(4,'0')+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0')}const x=String(v).trim();let m=x.match(/^(\d{4})[./年-](\d{1,2})[./月-](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');const dt=new Date(x);return !isNaN(dt)?dt.toISOString().slice(0,10):x}
+function tlPercent(v){if(v===null||v===undefined||v==='')return null;if(typeof v==='number')return Math.max(0,Math.min(100,Math.round(v>0&&v<=1?v*100:v)));const x=String(v).trim();const m=x.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*%/);if(m){const a=Number(m[1]),b=m[2]===undefined?a:Number(m[2]);return Math.max(0,Math.min(100,Math.round((a+b)/2)))}const n=Number(x);return Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n>0&&n<=1?n*100:n))):null}
+function tlStatus(raw,pct){const x=String(raw||'').trim().toLowerCase();if(pct!==null&&pct>=100)return '已完成';if(/已完成|完成|complete|done/.test(x))return '已完成';if(/逾期|overdue|late/.test(x))return '已逾期';if(/hold|搁置|未开始|not.?started|pending/.test(x))return '未开始';if(/进行中|ongoing|reviewed|sir|r&d/.test(x))return '进行中';return pct>0?'进行中':'未开始'}
+function tlSameTask(a,b){const ca=canonicalCategory(a.category),cb=canonicalCategory(b.category);if(ca!==cb)return false;const wa=String(a.wbs||'').trim(),wb=String(b.wbs||'').trim();if(wa&&wb&&wa===wb)return true;return String(a.name||'').trim().toLowerCase()===String(b.name||'').trim().toLowerCase()}
+function selectTLFile(projectId){const p=db.projects.find(x=>x.id===projectId);if(!p||p.type!=='研发'){alert('只有研发项目可以导入 TL');return}if(!window.XLSX){alert('Excel 解析组件未加载。请检查网络后刷新页面再试。');return}const input=document.createElement('input');input.type='file';input.accept='.xlsx,.xls,.xlsm';input.onchange=()=>{const f=input.files&&input.files[0];if(f)parseTLFile(f,projectId).catch(e=>{console.error(e);alert('TL 文件解析失败：'+(e.message||e))})};input.click()}
+async function parseTLFile(file,projectId){if(!window.XLSX)throw new Error('Excel 解析组件未加载');const p=db.projects.find(x=>x.id===projectId);if(!p||p.type!=='研发')throw new Error('目标不是研发项目');const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});const parsed=[],categoryCounts={},missing=[],possibleGroups=[];let usedSheets=[];
+for(const map of tlSheetMap){const sheetName=wb.SheetNames.find(n=>map.aliases.some(a=>tlNorm(n)===tlNorm(a)));if(!sheetName){missing.push(map.sheet);continue}usedSheets.push(sheetName);const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:'',raw:true});let hi=-1;for(let i=0;i<Math.min(rows.length,12);i++){if(rows[i].some(c=>['任务名称','任务名','taskname'].some(a=>tlNorm(c).includes(tlNorm(a))))){hi=i;break}}if(hi<0){missing.push(map.sheet+'（找不到任务名称列）');continue}const headers=rows[hi];const ix={wbs:tlFindCol(headers,['序号','WBS','编号']),name:tlFindCol(headers,['任务名称','任务名','taskname']),desc:tlFindCol(headers,['任务描述','描述','description']),pre:tlFindCol(headers,['前置任务','predecessor']),out:tlFindCol(headers,['输出物','交付物','deliverable']),risk:tlFindCol(headers,['风险等级','风险','risk']),urgency:tlFindCol(headers,['紧急程度','紧急性','urgency']),owner:tlFindCol(headers,['责任人','负责人','owner']),supervisor:tlFindCol(headers,['指导人','指导','supervisor']),ps:tlFindCol(headers,['计划开始','计划启动','plannedstart']),pe:tlFindCol(headers,['计划结束','计划完成','plannedend']),as:tlFindCol(headers,['实际开始','actualstart']),ae:tlFindCol(headers,['实际结束','actualend']),reviewer:tlFindCol(headers,['评审人','reviewer']),status:tlFindCol(headers,['进度状态','状态','status']),delay:tlFindCol(headers,['超期原因','延期原因','delayreason']),pct:tlFindCol(headers,['完成度','进度','progress'])};if(ix.name<0){missing.push(map.sheet+'（找不到任务名称列）');continue}
+for(let ri=hi+1;ri<rows.length;ri++){const row=rows[ri],wbs=tlText(tlCell(row,ix.wbs)),name=tlText(tlCell(row,ix.name));if(!name||name.length<=4||!/^\d+(?:\.\d+){2,}$/.test(wbs))continue;const detailIdx=[ix.desc,ix.pre,ix.out,ix.risk,ix.urgency,ix.owner,ix.supervisor,ix.ps,ix.pe,ix.as,ix.ae,ix.reviewer,ix.status,ix.delay,ix.pct];const hasDetails=detailIdx.some(i=>i>=0&&tlText(tlCell(row,i))!=='');if(!hasDetails){possibleGroups.push(map.sheet+' · '+wbs+' '+name);continue}const rawStatus=tlText(tlCell(row,ix.status));let pct=tlPercent(tlCell(row,ix.pct));if(pct===null)pct=tlPercent(rawStatus);if(pct===null)pct=0;const task={id:'tl'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),projectId,category:map.category,wbs,name,desc:tlText(tlCell(row,ix.desc)),predecessor:tlText(tlCell(row,ix.pre)),output:tlText(tlCell(row,ix.out)),risk:tlText(tlCell(row,ix.risk)),urgency:tlText(tlCell(row,ix.urgency)),owner:tlText(tlCell(row,ix.owner)),supervisor:tlText(tlCell(row,ix.supervisor)),planStart:tlDate(tlCell(row,ix.ps)),planEnd:tlDate(tlCell(row,ix.pe)),actualStart:tlDate(tlCell(row,ix.as)),actualEnd:tlDate(tlCell(row,ix.ae)),reviewer:tlText(tlCell(row,ix.reviewer)),status:tlStatus(rawStatus,pct),legacyStatus:rawStatus,delayReason:tlText(tlCell(row,ix.delay)),completion:pct,source:'TL'};parsed.push(task);categoryCounts[map.category]=(categoryCounts[map.category]||0)+1}}
+if(usedSheets.length===0||parsed.length===0){alert('没有识别到有效 TL 任务。请确认文件包含 TL-系统、TL-机械、TL-硬件、TL-BSW、TL-ASW 工作表，且任务行有 WBS 编号和任务名称。');return}const existing=db.tasks.filter(t=>t.projectId===projectId);const duplicateCount=parsed.filter(t=>existing.some(e=>tlSameTask(e,t))).length;pendingTLImport={projectId,parsed,duplicateCount,possibleGroups,missing,fileName:file.name,categoryCounts};const summary=tlSheetMap.map(m=>'<div class="step"><strong>'+esc(m.category)+'</strong><div><b>'+((categoryCounts[m.category]||0))+' 条任务</b><small>'+esc(m.sheet)+'</small></div></div>').join('');$('#sheet').innerHTML='<div class="panelhead"><h2>导入 TL · '+esc(p.name)+'</h2><button onclick="closeModal()">取消</button></div><p>文件：'+esc(file.name)+'</p><div class="steps">'+summary+'</div><p class="muted" style="margin-top:12px">识别到 '+parsed.length+' 条任务；可能的分组标题跳过 '+possibleGroups.length+' 行；与当前项目疑似重复 '+duplicateCount+' 条。'+(missing.length?'未识别工作表：'+esc(missing.join('、')):'')+'</p><label class="field" style="margin-top:14px">导入方式<select id="tlImportMode"><option value="append">追加导入，自动跳过重复任务</option><option value="replace">替换当前项目已有的研发 TL 任务</option></select></label><p class="muted">建议首次导入选择“替换”；日常更新选择“追加”。替换只影响当前项目的研发 TL 任务，不影响其他项目。</p><div class="savebar"><button onclick="closeModal()">取消</button><button class="primary" onclick="confirmTLImport()">确认导入 '+parsed.length+' 条</button></div>';$('#modal').classList.add('on')}
+function confirmTLImport(){if(!pendingTLImport)return;const d=pendingTLImport,mode=$('#tlImportMode')?.value||'append';if(mode==='replace'){const n=db.tasks.filter(t=>t.projectId===d.projectId&&cats.includes(canonicalCategory(t.category))).length;if(!confirm('将删除当前项目现有的 '+n+' 条研发 TL 任务，再导入 '+d.parsed.length+' 条。确定继续吗？'))return;db.tasks=db.tasks.filter(t=>t.projectId!==d.projectId||!cats.includes(canonicalCategory(t.category)))}let imported=0,skipped=0;for(const t of d.parsed){if(mode==='append'&&db.tasks.some(e=>e.projectId===d.projectId&&tlSameTask(e,t))){skipped++;continue}db.tasks.push(t);imported++}const p=db.projects.find(x=>x.id===d.projectId);if(p){const ts=db.tasks.filter(t=>t.projectId===d.projectId);p.progress=ts.length?Math.round(ts.reduce((a,t)=>a+(Number(t.completion)||0),0)/ts.length):0}pid=d.projectId;pendingTLImport=null;save();closeModal();renderProjects();renderTasks();renderOverview();renderDetail();alert('TL 导入完成：新增 '+imported+' 条'+(skipped?'，跳过重复 '+skipped+' 条':'')+'。')}
+function exportTL(projectId){return runTLExport(projectId,'TL_')}
+function exportProjectFeishuXLSX(projectId){return runTLExport(projectId,'飞书表格_TL_')}
+
+function exportProjectFeishuCSV(projectId){const p=db.projects.find(x=>x.id===projectId);if(!p||p.type!=='研发'){alert('只有研发项目可以导出 TL');return}const rows=[['项目编号','项目名称','任务大类','TL编号','任务名称','任务描述','前置任务','输出物','风险等级','紧急程度','责任人','指导人','计划开始','计划结束','实际开始','实际结束','评审人','进度状态','超期原因','完成度(%)']];db.tasks.filter(t=>t.projectId===projectId&&cats.includes(canonicalCategory(t.category))).forEach(t=>rows.push([p.id,p.name,canonicalCategory(t.category),t.wbs||'',t.name||'',t.desc||'',t.predecessor||'',t.output||'',t.risk||'',t.urgency||'',t.owner||'',t.supervisor||'',t.planStart||'',t.planEnd||'',t.actualStart||'',t.actualEnd||'',t.reviewer||'',t.status||'未开始',t.delayReason||'',Number(t.completion)||0]));const safe=p.name.replace(/[\\/:*?"<>|]/g,'_');downloadCSVFile(rows,'飞书导入_TL_'+safe+'.csv')}
+
+function exportCSV(){let rows=[['项目','项目类型','任务大类','M3类别','任务名称','任务描述','责任人','计划开始','计划结束','实际开始','实际结束','状态','完成度','风险','紧急程度','输出物']];db.tasks.forEach(t=>{let p=db.projects.find(p=>p.id===t.projectId)||{};rows.push([p.name,p.type,t.category,t.m3Category||'',t.name,t.desc||'',t.owner||'',t.planStart||'',t.planEnd||'',t.actualStart||'',t.actualEnd||'',t.status||'',t.completion||0,t.risk||'',t.urgency||'',t.output||''])});let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='ProjectDesk_项目任务.csv';a.click();URL.revokeObjectURL(a.href)}
+
+function downloadCSVFile(rows,filename){let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));let a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function openFeishuExport(){$('#sheet').innerHTML='<div class="panelhead"><h2>导出飞书多维表格数据</h2><button onclick="closeModal()">关闭</button></div><p class="muted">下载 3 份 CSV，分别导入飞书多维表格，建立项目、任务和 IPD 阶段三张表。注意：CSV 仅用于数据导入，不支持保留 Excel 公式；如需保留 TL 的计划跨度、超期提醒和完成时间差异公式，请使用项目看板中的“导出飞书 Excel（保留公式）”。</p><div class="steps"><div class="step"><strong>01</strong><div><b>项目表</b><small>项目编号、名称、类型、进度</small></div><button class="primary" onclick="exportFeishuProjects()">下载 CSV</button></div><div class="step"><strong>02</strong><div><b>任务表</b><small>任务信息，并保留项目编号用于关联</small></div><button class="primary" onclick="exportFeishuTasks()">下载 CSV</button></div><div class="step"><strong>03</strong><div><b>IPD 阶段表</b><small>项目与各阶段的完成状态</small></div><button class="primary" onclick="exportFeishuIPD()">下载 CSV</button></div></div><p class="muted" style="margin-top:14px">建议导入顺序：项目表 → 任务表 → IPD 阶段表。导入后，在任务表和 IPD 阶段表中增加“关联记录”字段，关联到项目表；CSV 本身不会自动建立飞书关联字段。</p>';$('#modal').classList.add('on')}
+function exportFeishuProjects(){let rows=[['项目编号','项目名称','项目类型','项目进度(%)','是否IPD']];db.projects.forEach(p=>rows.push([p.id,p.name,p.type,p.progress||0,p.ipd?'是':'否']));downloadCSVFile(rows,'飞书导入_项目表.csv')}
+function exportFeishuTasks(){let rows=[['任务编号','项目编号','项目名称','任务大类','M3类别','任务名称','任务描述','责任人','计划开始','计划结束','实际开始','实际结束','状态','完成度(%)','风险','紧急程度','输出物']];db.tasks.forEach(t=>{let p=db.projects.find(p=>p.id===t.projectId)||{};rows.push([t.id,t.projectId,p.name||'',t.category||'',t.m3Category||'',t.name||'',t.desc||'',t.owner||'',t.planStart||'',t.planEnd||'',t.actualStart||'',t.actualEnd||'',t.status||'未开始',t.completion||0,t.risk||'',t.urgency||'',t.output||''])});downloadCSVFile(rows,'飞书导入_任务表.csv')}
+function exportFeishuIPD(){let rows=[['项目编号','项目名称','IPD阶段','是否完成']];db.projects.filter(p=>p.ipd||p.type==='销售交付').forEach(p=>steps.forEach(step=>rows.push([p.id,p.name,step,db.ipd?.[p.id]?.[step]?'是':'否'])));downloadCSVFile(rows,'飞书导入_IPD阶段表.csv')}
+
+
+let pendingOctoberTLSeed=null;
+const OCTOBER_TL_SEED_B64='eNrtXVtTG9eW/isqn5qppE6wpBZgJ1N5sAE7rmNixhByaiYpCoPiw4QABThx5tSpEjYCIRASmJstMHeDHSNhG4OQEDzM+/yIE+3u1lP+wqy1V/fWbqll4YtsmOQhMerufev+1trrvv9+5kdvb19Hd9eZz84oLqW6wu2uUCorutv6K7q7fmrtba/40X3mkzPf9Xb/UNva7xVPuSpceL2vq7Wn72/d/ZZ72APe677V2+a91NHp7Tvz2X+eabpa0dhRw0LTWmyZBTdV38DZ2519t+FBuCMuZxfuwx315agen2bhIEsl1c3lTMKXSd9jYzN67JCtDX/k+Vhuyh/R0/FMajeT3GD3Bj5yy/flHuVm4TF9cIQNPVfHN1hgl4W3RbNvPznT09v9X962fpz438987/0Z1tbX0dbS19F1s9Pb0v5zV+sPHW3QEfyL65ZXBVf7f+7Bq9rSFAtPnMHevN95e3u97Vfa4XIPvrjWzo7WPnoxeY3zXtKZb//xiTmFjq5+781eeNXtLe3eHzvavDYzOM4LLD3FFmko/KhFZnzMwWyfzyTG7Z+XFvxDd7u3E955C3yP9ltt/dJ6edPSC6nMm7nZrBA18rh9/a398Ln7vX3SkDT50kN6rEOKZvLi5cHae/pb2rq7+ro75e9ZAM/SAyt5ay3s4tt/ALb7W/u+J2B3YLP+zj4vfOVCeLeo80l1ZbtFafG0uM8ImvhLcWpoA7zc7O7F+9RWcIHGv3m9/XAZCE/c+elGH7KMs56zbmndsQc41+CSdncre29BXZ1EnMRG9FU//GQLs/Bou7evDYdY2ldDMQfQi4MA5qj9qskBMHQ01Fx0aA8GqRnbTrJ44reDsZJdwzMAQR06wg5YNAkttNQ99eEgdJpdGdSm78PXUxOP2dYUPKstxzJHC9Qfu7/5K3xbuJV8lDlYUgcX4Qp0z6ckppJJh7R0jI3tZ/0hnND+LouNqYEIzsAfyvruwP9/9d2hL9vubfP29XX34kpnl+Ba963+nlv4Et2/HYx4agG+7OHobweBxqa6Brjy20FUgX/o9cKs2N46ix5qSVh61IM3FiLqzH2kUv5C1IQf3hrcq4R74tVAIyAIFnuojTyGIXs7+r6HATPpcfhxq/emt6vtZ/G7+6cuL85OGx/VIlH81Ld6vL0/dhhzfvYku/oQl9LZ2tXY39rbL+0dyqfGjbqudmnbcHE+09Z/q7WzoEXuFrXB2QEP9P7ktYyGlHsLcaUfRfXlsUxiCy52em+2tv3caN661nWzG6D7mbuiyvUvCNvuH3o6vf18E1SqEV+drT9f97b28V1RYJjD9wzSbQm60ZafwktEqnl9uqG2dnQj7hDdANVY6Ca4qI0Ps+hDfS8On4fFB7WpRZa4y575MgdzwFxzdEO/JbrJMQrOm9SFI0Ss1CFgNTs8rE1tsod3tOgOCy+xZ3cQ71ur+s6iGg9pySMtmsjeScH17HAIHoAetJ0N3feIRQI0DaSYg8dsO5z9Zc7R3uFs73dQ79mFFW0jTvRgzK225s/QfW3NPwOTnKA5YfMJab/E2VYE52d2mr0fwgXzrmjZ2tRLIMACKtLGt9X5EU7bROYWmvrYAc2gCzUJZDIMb/ojNr6oRYaAhmAq0AjXO3IPXs7Fa/Uff9PlUKDFSECdf6rHtlmab2fhOTW6o8d31Lnxs+3dbWUjIKAU5a0JyGzjrixFSmzvOfGpQlK6/q+1n7ldBVQEl94pGSllJSPFKkb9ElfHV9jaDrLvmubrDuZ/xua31Zl9dTkA31ed2c7RkpZaBPFF3xhkgUlqCyhi46PWHgCuQFrZ4TAL39F9d6E3wG0mte4ghGcSSS0aU5eGmf8pDsYf0u7sw0OAJNhmmH8XusokRnGTa3SoDweQAMaSLPAL8vPYw+x9P4J+e0o/eqiOrzP/C+1FCpuv+tTFdbwyv43kcTgIKNbWkuqLFdyfjhbU4BrcQhLDeWYfTGmPUrBSdhBGyho4Yv4QS6/Ap1cHw2xthnoSTEFsYLQ6ekXZJ2N6fKDkHvYHvZ1gevOUld48Er3F99X4lMflqv/iv4l+4LtW0c+9GAsMESG1/9jej3gA2KZX8MbBnRwNvlUfrwQpUtaTMTW4ziaCrwAXlzHeAlxKlS24lEJwvaYMpM4/YQc+tjFaCKSmi7WfFcDoHYCINKqWKgBR9euCiNragehC49cCQVWAoOocgoB5ZhJBkKxR8N1LoQw7vghLFlxOnd4GNYHFD9hwUgJNBNjHNl3t6Wjrpkb07DF4V82fxKAfCQ7GOdYGSJ3iJzEsFt6zMDD4bbAuzskMBtZ/u//tGJi4asvA3PYYcxVhYEYLOwbG23xwBlZgC2lRfSlAXVWhzG1nNpFVVV/KlnG9SMHuLmDnPlsly9vqygvYrECUhc3eydY2cPt9OYBQABma2zHU6FEmtZqd96nPZGYV3dFS0ySK1ikuF/UA7YBnfVHTcBW2DpfozpDKkxHcyqd3YEDqlAYAGYAeYLE0qJ0AN/3wHsAZdmJtcxR+ghiQnYqpvg39bhq2eNhKWWgZxGvkf3yDh/1bjw9mDrZpFrilmkOTtI065sKsOhdnkUewEv3RALBT7ZdRVBDHt+1UVZlO5LdB70EonQUvjg8EcyMZgqWSeiyWIwcLLZQkhDwSsAC/ONyL7df8hgT3kwN0pWxAlyXi2BibGSxtu9tYZUMv6OtJJhqiEt7ySrOzphlRyc2atQ1NCFjU0JNacqOx4UpNHVk00NySAp4+ToJkZn80O7vDJegBgLUQbVl6Uku+IHDpLwcBa9gf30GMJ0EyTk6h0gobw30urvKl2E5ZX97UDw9LAfpXX9BQi0NB2DqwG5CiU7uv9XZ+9Y2CJM3CEw21l4AS6O2rD3dh3U5j5tHD9wv9ylfKFR/CqmIDetMYWfn6DP74tshKi00llQRed9Fd5aq+4LjkdpNiRqyKjHVadDKTGNFSOwRdic3zR3NNDUZK9hVQosKr1Dl2kL4n94FGSM6TLzWeV1zXXecvVDcoVy9SB8jyua1Qe5wEqgCgUWc0G0AT6YuZRIpwSuog8F4y32ijT5F5i+2Fa4SoiiZCuEVsD8FMta0RFhnLJMeZfyvre5AduMcCw2poRVt8nJ17WYpC0BbpbGy66rzW4+1qrLlQK4QjmJxh5lwZ1DcC8LO+u/1Wp9dxtbu1/UZ3a287LUWwkPeIf6UY61c+LOvPd3+Y0rXHTsqx8ZUcS7auN9pJKppV0kn41Z1ZEBXQQDE8BNwMPVSc75mMXYjNJtvnskpta39rH47DzewP0XTOn0NDIDebNP0XsOzm9j74/xX+/+abfWxrVo29RCJ4NKRFZ5Sqfw7edbrP4T8OeKgCHgfGfuVSRTMyTzYylb2/BpocSySqm9Xocy15JGQl/hCZ5MmYAmsw7DUgNsXSIH3970FfSSGGlh8Zr2k01pmNDiGl8b+1rWjWN4JbDZ8DzYfE+vcIYVeFcs4Wwoal/YRCWCkrhCUZhqx2hFZJ0kBMc6To8TgaBLgdQWj7JidfTAIzFChAwxvHPn1/uWej0/AduCWkDT39VNtIOVk4xCITIDMASwW01HT0Id5ruumf3r4+ZLu8JVsbhBkRWg2Zn/criMiZoytTNJLnXxLPfMagiEov4mxnxw0UyvkySOyi1wBTlfvOLgNlBkBucTQAd2xwo1vphHDqqpMLc09ZYS4Z0wguiJsREDr9X3d3ftfXA7MjLw/6e6RvLnHrcISFZ/SjCba/gxboAx9ACkQS9elhrmX9tcZLdU1yB2gg9ofY+uzVpr4ekLm0p49YeA8F/NgcbuJjICXPAoCu112ora+TrcWg+aEnaMyPP6d3QEElO3Up6HpgRoWotQyPe4I0PPw0h4/+x5UGMfD7Be25YqA9d3JBW1lW0FbmQKvvLYJSwWIramDP4KBcQcykjrT5RUMHRFt/KPsoINvvJow24UjmMEpczeTAQS2aAEUR1cKZ+4g8bk5g85vUhKwvwutJI5E3AjQbGpImQcZiHP7ABx2qoUXdN2sYTvi8jbYYJDDPJscMZsnnijLC/FM9HTO6IuV2/kl2OART1bfvZg7muBsoxA79NLHM4QaNXooSjKU/X0QJ/U6MxGtjn0iuZVJzgHEkhYI3mZ2NZVfmyAzzfomg6sTpmFKQT3HboTUS6G2thgijZ9OkFqLQGE1nkhu07ZIlA9Q21MRgt10atng4NP8GTKiv4+bf+h227Um3pF5QBOaWFxJVSJT+NWeCIdxfwT+pWc5kuLbP/HtOUvZw9+d0jVMKRrnRhfsCX8T0YJyGNYSWwJD6MEJrp9gBsQp0XPL4KhZ7kEmHSiEb952Z/VwH8Sl9eVPIJoZ9ReqvoaEJpJL3CmX3p6cCykoZoKzkG0fkz5Jd3teiMe35IShc4tuzwBp8KPiGkrwxNsIig3IbeJolpzKpJ4BXfWNQXTrI7D8iaYa6g90cuiNODqOKZ4zBgBL8QEAJNhBG9juWJLGYxkZbC7dycBU2AWNlEmsgthhWeu65JgZOdm49kmb+ddxBklPUVSnMvvolEH6NK/Q2uMPnvWJW8ZwKzHrKgFlJQCbD2r/fNAJW5zdJEmis/wotaRShQRFUiVEetIdeDnVhmUQbEfJxj0UCX15xNPz1irei0u2pckAHKHTwzqhvkiaELU9d8mPQBrk6jnws+IysHdnh4Wx0CNnwQRge0HcW9XTanMI4MWMaPxcLkr7HRkIsHKfZZe9uAvPF+ETuntGX15nfz+X3e2j6pqioybHjiRXizYTj6MX0bRBfR0ni0G90zd35Rr8wKkkVy/sfQKQ46ZjORc++Bit+nbBZiRvrO1uZ/W0QaVEu5hGp2ggXA+h7BnbZ0B5tqjkguz92ZH0j6ujjprqaY7i8qVsyz2ojj0GyBs5mBtSbbmv+houFRmTvB9jciLqw/XrRER57z/X5Ex8dIYFBxNYoLVXHBsNrBNUoZ6vyA9W1FJr5MQBi4cg+eA3jiOW9S4tOyo162m5QkKXhIott6rHkN13KMVtljmLq1H4mtY5sgus8FM71TReajdB/PbUpAk5BHYI/7PgTrs1zsiPHXhl44baPHHNXFpcvlZMdOWYP6+rywLq6NKxFwKEJ67MO3M5ntmu/akLn0sXu2/rAFCAMLVb82as111k0qiWPACm4d/O/Canq/Zj+MqrOxDEYA2Mx+L3joPJNgsWKcsRXQqoYR6x6063yA0bP24PpXHnAdE5SX7hk08i7ddR39//N23sRnZBo2eHB4Ze6oTtno7erzysgR2qxFEl/uKCGYsBxjBDc9ISWmueRugsstE0qeC0Gsrf8BZEG/+G/lwFmgMCWL9qcX/Q4r7Y5r/ZkfQ8McZFHEnOh8kozYU+aCDSudH/qchj4/SWOilM4aMYNOTGgiMRY4doljV2sgHy5WV9KP5woJQ1Kb8XRrJx1uWl9tCy0rHp/hKsKMPmsb4lMbKjomEPRIPTKuA4UaHafGH+B2/1hTa9FcH++PLg/LzFRHinQdK1CqTxXUYmJFeR2B9TWd3R2VtS33lbDkyy5wbYH9FW/RWs3W4F6Ueu87Gx0/oUdTOuDDyiYlnAhoRVIjPKcSAcyu3e4PFUep6vaUw1KuLY1ybamAKq4KWPY/LqRcLW/q00twje40NnfcesHmgygC9vSD/hK9AQMwDszA+HlZCoyrh5P+bHMz9HQduMqdy/wvmlEsye4Kl6gtF4jriP2ILM/8nuP35HxDco0Rcoa7oVK2wDzYkDPa22H+ItSdHClNb5c9s/mJAeeD4mBVsmwCKER383Eu11LIxSGt0SGBvzvn0OTzZ6zLlPC5CIlz8bDCDV1eTV/VC66OmlMvLH/gkbGgDfYBWJxdQxk2rVcfiFo+msh0PS52BrHOKHg2nGyK/gkhYz8b8eSg/EpD6qFOBEWCgNLfx3x+A9xRoK9iIRXWtyuY8P9uDHwylneqQXm6NeXpGP5K+bj+tWPWrFlklTO+7QVab4ikFVG3YmXETgWMk4ZHtzlwIPkZ6J4U4wywYApCrZmA2FtI0UOwBwcjHtkaZzZQrlxPMVeGoaj42QiE4v01GD/6ZiwMZSTYRTJlzl30i1CUqa/YfK2SW20lgN4A5O3JaERZCR0l42EjDjj6Z1M+p5h0IkPMp4EKwzbg1pqGAMn4geZZNLI7JveQcuj1IB2Jj22Jkcuo8mFtlH0xWDaAWlR1JBkQGhruJ+5IVvfWc2kUjDQMTazeqVCDfrU+biwTH/TZVqlkiCRne3p6b/9TRdscJZxuE0aTZTFLZSA/7dLZfe47DMDldOXyl4IT6XQIf7W8FSs5R54QJAZZgQaAXoX8vLReVB8vpUnkz7SpjYdtQ1NDlHfQu6N8tt5f+jKsXYpLEFGBJI0zjHQaDzOLT0V3tut+MrdKCdxBBaW3QCYZg5HK9wcpWXMI+TxRDamRvfp44tKGfiikpfWAlDBl3UBleDs42cYLLNw9MbYI4UT4+fCCUcD9Ou4ABrC5VqPu1pxUPd6MM69MiNYzkCMSKGiMBn5IQzxT8deB6ZVRj2IUkBVSgNVKTdQi9jEbZIRTwFQPWUAqicfqJ7vmx2NjU1GmtxxMEpxy0bNC2jqoLa8lAbqmib8xA7N6was2zFUa46JCUm7SRSgsnDOFCBxDKB6SgPVU26gKq4yKSDvH6ieMmzlnsKt3IofI1JrbIZCMSV02jyMxuy1GcrZow8MUiU34u2SJAc/qUOQVFkkYKSKhoP4fGBPHRllQ2NYd+ZgBjoUtm80mkxtAi0Yk3k2ra0leZgyj6Ec32T76AfCNA4eO0rMHRMOzXwXmryd/ZBLM9908b2F/rEoymag2mrmYEnbWVIXIoagWvfXC/UNV+sc8mKNW1ylkhb920GUfK7y0pGA+Q5hUm+UvKrGm7gXyqTn6X2UsSaG2y6lXJHzxk8RcShlII4CcSPHv+afghpW76asaFBY1MV1SbxI+elS5VfO85VfNKBBPrTMDsJALnldiESphq/r0dHU2/Ejeoku3OrvdlzsaMXskibvDz2Omv7eTpEfi25OztIxsGdtJnt3k0LvYFwt+QI2AbqLz288YuEJFhlTt9Yxisj3IHO0zPwHLLYPOhhlDrLtIbkTSjcH1Y/3Y5ksRfGVtMO7QS1kwWX53dDOgGGg/OIHi2I+gSFHFjCbIUfu12H2xw85slQcIyMAPKPFnlFAJnLRhRUUoikAJDFuIJcXnMsv3Jfj+zwuyRQTgkYbUTPsFcMEgDtzVh4ZNK7wkdAYQZ1IBQDRMDHkB5hS6qyWfKQuLEoOUswLRKbP12w4oRaTsAHY+P6B5RN1S5x+LZMMGM321tH4nggQM6epYxCMNEUWPRSMXX5n5vXC+Ws7Kyw8UzZZx1XhtjPDu+Ro54IWVe/OkHGd2rV/9mkBSXzqejckoZSHJJR8ktDvjsH3FOinHGyChj0NwNPIa3kzhGnECKCn9pjfZ63qZZAEQYRXqaSSXUgJ8QM9DTLADNxSN9I0KnZOPdzfxJjk8XWjECW6TBFhRBI5l1NkkGqFYAz+2qK6tYojcrfqsYiB8lLsiYFPGt4NrdZ4N2tJLC/Goc9LWFKhEpoavwc3TjbyixULOWk04CkPDRToq2Q2BoZLooHsYhUeV7F/W4qFGC1HQiwyTpwRuTLFKHDUIspBOtyaEsyekKI/GkB5QbD55BEweO3xEYZ2pQ1riqzP5jYpqpjK+yTSOhbKOZxpIXPjWmooZ22+nc/aaboGa+fRj9IU9ZfbWD7TpIHiOH9rU3WxqqvKqRLYTTAr5ZFxFBsZh0MycxjFAH7u7kDXOS+wkZ8WQI/ic8kISTRUFhgYvRBw8pi7UYGYC7Y53wrvQa4ajDi38nrknAAczrupW6xMwzO+qD4qtCIxxw7PecZCrjzmZi0zX1lWoWdIV6aZihrKQswioiByzKGZ0Psu0Vxty7U9rlOKZqU8aFbs0UyVPBFUz8L6VBrZ4PSqiO+XYC2J31Qv1KgmynfuHDR5L0LcyK6OqyPDefDFNN/hJNyi4EQ0tSRSWFIsPIEDmwVuaB5CJMkz4tDsybkoxHUx6VKeG5oXwZcveTs7HC6DieT989kvujvby4FLT3m4rMVyaGhIazNs9YXhNuYSJI/i5ja+2ANt80gykPBNGxF5GMUsvekhamDIDrwjoSUKeUFICjmpeHkTnqGKG5yD8qLpe+v6SFKwr5LxD/LsaaK2tdmJf8Jj+sadnDJI+RXTAUwff9Xe/9YybrG933P8NIQT6aZ+RZLVu8GpYi/aGnYCiq7gZfbzdTvCAvGoHEBgeyQRgWNQOF+MrvmTMnLVqThIHEKxE6UNaPhsdJc2e3keOTWO/0TOGd1BWYHzT3qyANfcjK3YCLjSYpVa6zBcV4MpcNPfrjhxAME9uZodnmDPppHwuPTgEX2RHklXK8V5BY6L1+rhQhW/4NNSAW0k4EDicYhqJWUr7Wwffug6dyrlCE95VDyPjYrHwUqQoKITqNZT8PWTMXVqN58gDMnWila5LyQOCdeEKLRwU6kNk9dTc5Qmko/Qb8lzuunICqESyopXvjnQ1BBJ4qAZiyRbMR+YBj8aBhcm1pNPNDYqIU0h71VQwK1BMjR/w4YNNDFVkDz77jF+3t5Vc6r8mK86VqMoxt/0PI1CzY/n9QRRASKjXX6pUx7UljNqH/qFIoh+y0RK/E3qoPhJYHS4FQfW4zCUMMJrOKhv38W0CLKameW+aD6yORDLHEQGYbMA0ZoOIDC6ejkgNEPSMD8iEfhjox4CpZRTcZuxkewkyul5Eet89rhuJ2bFT73MLidZMixK3qkzW3ixaEaRncRUoE8XqpjGnFcGtdgsVVAwPZz8/ZixhrTkAvp5ZRpyWXVN0eId2sYbr1z/rMpdcb6Amqqr3wU5KeUhJ4shpbamtkaGtjiAxWoOLwQGZ8f2rXFnOLzH/OtKZbPx93DSXdXsdCvNTvgH9qxmoArPBfQb8vqnV+vPVbtcVf8zW0nwJx86dULKLfpLmxudNTdudX6P5Mf7vFbT4LzW3HAcdJchNxlw/zE0pB3NAD7tMVyxLmeq6RsB/zREt0rYV8qDfbn6JOf3hkRi+jfzCUAO17LYCyk00Gysp58CBPKogJyXcisiIXEiGZUZ4UZLrOHgbKqrMQMAxuhcsy+batjkWEOT2+VyifPLKCKMRwKcZuS/B35vSFinCPae8sBe1hL8mE1iBLVyMaYUCVD0NjXjJxFRY0osIf6PdSKCd2w7QlUgjonPRkXArVUSgxouf4k52PrOIiWYUtwLdU10QocvZY5A4lvJJJLNDc7mmprP/6y4UCBr/tLZXFf3eQXfY6hQ1eWW7i7zNvz93Xd4145GKgsick82jXyiLmxmkk/18PNyS0enbJOoLA+1SGUwDTwegdC/dyw6ycVYYqEodLKKkN7ckQnGM0EtuIuFIHnvhntG0MxUXB0bcPDIsV4eM+ao62q90YlhZNfrGuvwmIZLV5sc2taIMQDvlFvP/dkH89QpOpwOpkFW4kFmT/kYQXaETlmu8GOeqwgglr2wVJmjyJlhp41+fn/+q1fVNXo3NFKVTyOOhq/rHUV2gADK/BUg/1dUNVOtCXuaoU2G92ScmVNkRzFKwJlhOrwFIV4ffsFGQtTOcfHLGoeR0o25RvHswhL1C7vC9c89nuuf1Hxeec7Vc+kPMeo0Q7y6PBCvzoe4kQPEo22zPgwHL7EloBcrMoHA4xotezhqzTgyWC6W73bYd0uBLMXBTxtN4RZDAyLXj6fY0H2x12CFwHiKDhAxlG2uaGAJ/dQWhg1HxuQ5YlfGxHCXoIqzf1DLaaaWc+WhlnP5xWyMQ4x5qmcendADEp1MBrCWMtX/ltJErblM1JU4DTwXxS7lQdFA128CwK7qw09QTeG1QeiZ0wXcfO8Cex7JTj76HWPXUx6LqCXo4WJr2/f4wrwOCoW1nkttPeK+prurv7e708FrcVG8uxxEJpzKsuVUMH06292RP16e9YiKNQmnBKWTXG64co2nRvG0D9wluOjP5R+L4yE8qW6kczHG4aCjoaPLQfGeloPu+dDq0p6IdDZcG8lJaF28ThN3zsBMuFX5t/RDkw9Y3ApihYWkdNnbe8PbC3+QmxndDMZUOJ04YbY0WXI1eChSGdZEVyVvtTl1mrFZdN3w7qH7WqbSspVGAcpyv17ZAZsDDk+0zu0pj2HWWjTXjLg3AnHpsLS8PFpLporkN0b4WtVuzL/6qglPgTj0s+Bjo764aWclAiACo/F4CCevCcV/YtwEJzRjNkJBp2oZJnEhpk20orMueUSnemenj+gQUArFw86XhrUtHo4x95xNDFFEk+UcFu4zF35qOw2cB3cT4fH/e2zCRqWXl4vhp6tEbkhOMnPIo7ZK8biIITFpia7yaZ4IWjoNm1dleTYvy8mI2V/mZAutGRV8h0dSHBVoJ9YbDkNbyTNa8b1LhEEbfo9jjGOjqNA2aNY1LGYdo57pYbRZhVaEIiRMVWpqWd99oW6t6juL8hxM7X5ASy1oB3PomfHhuUaFRGbsGIlHehqjbOn5ItRm4yvPExN/OwiU2t1GzCwaKeeCFgbkZNanoy2OT82gQJohMkM+wxI7W578+XrEibypmKH51YdY/38I1ZIIVSkPoSr2ZmVUUzgaKIe8KLnSbyJSSigXLY2UgweDmFwOqjt5I6mGyfaQIEB4wEESpOxmsRqUEa4WYzPaJrStEcOeTEIpNykLI7WR3c5lYpiSnvxFKtsS5JUtDPLlXAQe0aae0WJxV6ZcM76lWHZBfwIPZuK36Kjg3zd1/o4psqo8W6flCCh9+y4oawZw+b5ihHPt76rjk+oipnmqM1sUXCUZsLeH3sxlaeusxNPC6ICoSADVMu4bxeqA99fosS4nfzY7+SKTDgHsausaLzQ5tWcv2OgkXTSOWBN1pq3Tz/oW8bgbvoiSx+dI66IViaoWgr7pfAA6jg0lWh48+d7PWbWU7T+JBQDsSu0eH9JvUGpXzuJYSsDnb3I7mxRnk4fOBdM3VtWHEWBHsBuos7tYkHZuiW1b8qCxVSYRpJFFc34MMDVHvaqxAQ1xeOTqihabJQMFm9hU5xedeETY4V3mw7oAxkOby0aG3OxudnIRTRsrE8hkt1JsDHOHKBmUQjyFVIfSG6dNjN3lBwQTfIW8SAGXpdCcewETWVDGtmb14B3skWbGVy/4NizL8p5Sq9rSAL2Rk4BtceMDH64qI1xUUX2dfP7jFlG1JPNTo2x0CBZ3udbimKG/uYtCIJccIRLDNk+X4kWOxGN4wCTv0nG51gFwYoHZwrpvZNwTio0RBsORIvwtLD7ItubwwDTueEFVhDte8Gd4hionwZOYB7I1R8lNIEHIgg+dKJy9789xWe6MP0ZpOZA3av4k1iTkH6SxkQ0s0Gke+Y6ijvnyaELa9BiIloaMYxYxwqeBaiV5h8ybkphTTiHm3GkpR/ftP/4PY8KLBA==';
+async function loadOctoberTLSeed(){
+ const b64=OCTOBER_TL_SEED_B64;
+ const binary=atob(b64),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ if(!window.DecompressionStream)throw new Error('当前浏览器不支持数据解压，请升级浏览器后重试');
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+ return JSON.parse(await new Response(stream).text());
+}
+function findOctoberProject(def){
+ let p=db.projects.find(x=>x.id===def.preferredId&&x.type==='研发');
+ const norm=v=>String(v||'').trim().toLowerCase().replace(/[\s_\-·（）()]/g,'');
+ if(!p){
+  const aliases=[def.name].concat(def.aliases||[]).map(norm);
+  p=db.projects.find(x=>x.type==='研发'&&aliases.includes(norm(x.name)));
+ }
+ if(!p&&def.key==='integrated_device'){
+  p=db.projects.find(x=>x.type==='研发'&&/单管/.test(x.name||'')&&/动静态/.test(x.name||''));
+ }
+ if(!p){
+  p={id:def.preferredId||('tlproj_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)),name:def.name,type:'研发',progress:0,ipd:false};
+  db.projects.push(p);
+ }
+ return p;
+}
+async function syncOctoberTL(){
+ try{
+  const seed=await loadOctoberTLSeed();
+  pendingOctoberTLSeed=seed;
+  const summary=seed.projects.map(def=>{
+   const n=seed.tasks.filter(t=>t.projectKey===def.key).length;
+   return '<div class="step"><strong>'+n+'</strong><div><b>'+esc(def.name)+'</b><small>'+n+' 条任务</small></div></div>';
+  }).join('');
+  $('#sheet').innerHTML='<div class="panelhead"><h2>同步10月以来 TL</h2><button onclick="closeModal()">取消</button></div>'+
+   '<p>数据范围：2026年10月1日起。已忽略隐藏行，仅整理有明确日期记录的任务。</p>'+
+   '<div class="steps">'+summary+'</div>'+
+   '<p class="muted" style="margin-top:12px">共 '+seed.tasks.length+' 条任务。按项目和WBS匹配：已有任务更新非空字段，新任务追加；不会删除现有任务。类别按TL命名显示为总、机械、硬件、BSW、ASW。</p>'+
+   '<p class="muted">提示：当前网站的数据保存在当前浏览器。此操作会写入当前设备的项目数据，不会自动同步到另一台设备。</p>'+
+   '<div class="savebar"><button onclick="closeModal()">取消</button><button class="primary" onclick="applyOctoberTLSeed()">确认导入 '+seed.tasks.length+' 条</button></div>';
+  $('#modal').classList.add('on');
+ }catch(e){console.error(e);alert('读取10月以来TL失败：'+(e&&e.message?e.message:e))}
+}
+function applyOctoberTLSeed(){
+ const seed=pendingOctoberTLSeed;if(!seed)return;
+ let added=0,updated=0,createdProjects=0;
+ const projectByKey={};
+ seed.projects.forEach(def=>{
+  const before=db.projects.length;
+  const p=findOctoberProject(def);
+  if(db.projects.length>before)createdProjects++;
+  projectByKey[def.key]=p;
+ });
+ seed.tasks.forEach(t=>{
+  const p=projectByKey[t.projectKey];if(!p)return;
+  const cat=canonicalCategory(t.category);
+  const existing=db.tasks.find(e=>{
+   if(e.projectId!==p.id||canonicalCategory(e.category)!==cat)return false;
+   const ew=String(e.wbs||'').trim(),tw=String(t.wbs||'').trim();
+   if(ew&&tw)return ew===tw;
+   return String(e.name||'').trim().toLowerCase()===String(t.name||'').trim().toLowerCase();
+  });
+  if(existing){
+   Object.keys(t).forEach(k=>{
+    if(k==='id'||k==='projectKey'||k==='projectId')return;
+    const v=t[k];if(v!==''&&v!==null&&v!==undefined)existing[k]=v;
+   });
+   existing.projectId=p.id;updated++;
+  }else{
+   db.tasks.push({...t,projectId:p.id});
+   added++;
+  }
+ });
+ seed.projects.forEach(def=>{
+  const p=projectByKey[def.key],ts=db.tasks.filter(t=>t.projectId===p.id);
+  if(ts.length)p.progress=Math.round(ts.reduce((sum,t)=>sum+(Number(t.completion)||0),0)/ts.length);
+ });
+ pendingOctoberTLSeed=null;
+ try{localStorage.setItem('projectDeskOctoberTLSeedVersion',seed.version)}catch(e){}
+ save();closeModal();renderProjects();renderTasks();renderOverview();
+ if(pid)renderDetail();
+ alert('10月以来TL同步完成：新增 '+added+' 条，更新 '+updated+' 条，新增项目 '+createdProjects+' 个。');
+}
+
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});renderProjects();renderPeople();renderTasks();renderOverview();if(localStorage.getItem('projectDeskOctoberTLSeedVersion')!=='2026-11-24-oct-onward-v1')setTimeout(syncOctoberTL,500);
+</script></body></html>
